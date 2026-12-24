@@ -139,7 +139,8 @@ export default async function (t) {
     await t.shot(p, 'phone');
     await longPress(p, { x: at[0], y: at[1] });
     await p.waitForSelector('.menu, .sheet');
-    t.ok(/^BB 20 2/.test(await p.locator('.menu, .sheet').first().textContent()), 'the menu of something else');
+    const menu = await p.locator('.menu, .sheet').first().textContent();
+    t.ok(/^BB 20 2/.test(menu), `the menu of something else: ${menu}`);
     await t.shot(p, 'phone-menu');
     await p.context().close();
   });

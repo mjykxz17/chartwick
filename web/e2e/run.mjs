@@ -18,8 +18,12 @@ const dir = join(ROOT, 'web/e2e/specs');
 const all = readdirSync(dir).filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).sort();
 const wanted = process.argv.slice(2);
 // "contextmenu*" also runs "contextmenu-input" and the like.
-const names = wanted.length > 0 ? all.filter((n) => wanted.some((w) => (w.endsWith('*') ? n.startsWith(w.slice(0, -1)) : n === w))) : all;
-if (names.length === 0) throw new Error(`no such spec; there are: ${all.join(', ')}`);
+const chosen = wanted.length > 0 ? all.filter((n) => wanted.some((w) => (w.endsWith('*') ? n.startsWith(w.slice(0, -1)) : n === w))) : all;
+// CHARTWICK_SHARD=2/6 runs the second of six parts, for several machines side by side.
+const [part, parts] = (process.env.CHARTWICK_SHARD ?? '1/1').split('/').map(Number);
+if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`CHARTWICK_SHARD=${process.env.CHARTWICK_SHARD} is not like 2/6`);
+const names = chosen.filter((_, i) => i % parts === part - 1);
+if (chosen.length === 0) throw new Error(`no such spec; there are: ${all.join(', ')}`);
 
 const browser = await launch();
 let failed = 0;

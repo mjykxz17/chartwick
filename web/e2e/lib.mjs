@@ -5,6 +5,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
+// Specs expect hours of this zone, so the browser, the server and the specs themselves run in it wherever the machine is.
+process.env.TZ = 'Asia/Singapore';
+
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const PASSWORD = 'fixture-password-1';
 export const DESKTOP = { width: 1440, height: 900 };

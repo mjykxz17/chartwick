@@ -9,6 +9,8 @@ const have = (page, n) => page.waitForFunction((want) => document.querySelectorA
 
 /** The devices that are signed in, and signing one of them out. */
 export default async function (t) {
+  // Three devices begin at once, and each may store what it was opened with.
+  t.expected.push(/status of 409/);
   const page = await t.open();
   const second = await t.open();
   const phone = await t.open({ viewport: PHONE, touch: true, lang: 'zh-CN', theme: 'light' });

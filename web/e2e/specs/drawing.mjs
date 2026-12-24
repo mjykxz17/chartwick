@@ -114,7 +114,8 @@ export async function draw(page, r, id, [x0, y0, x1, y1], text = 'Note') {
     }
   }
   if (points.text === 'body') {
-    await page.waitForSelector('.draw-text-editor');
+    // It gets the focus a moment after it is there; letters typed before go to the chart.
+    await page.waitForSelector('.draw-text-editor:focus');
     await page.keyboard.type(text);
     await page.keyboard.press('Control+Enter');
   }

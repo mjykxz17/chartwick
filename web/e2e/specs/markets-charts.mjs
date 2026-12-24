@@ -260,7 +260,9 @@ export default async function (t) {
     t.ok(side[0] <= 390, `${side[0]} px wide`);
     await t.shot(zh, 'phone');
     const press = async (selector) => {
-      const b = await zh.locator(selector).first().boundingBox();
+      // Drawn anew just then, it has no place for a moment.
+      let b = null;
+      for (const end = Date.now() + 10_000; !(b = await zh.locator(selector).first().boundingBox()); await drawn(zh)) t.ok(Date.now() < end, `${selector} is not to be seen`);
       await longPress(zh, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
     };
     await press(tile(1));
