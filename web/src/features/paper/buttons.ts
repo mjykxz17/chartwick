@@ -46,17 +46,20 @@ export class TradeButtonsPlugin implements ChartPlugin {
       setText(price.sell, text);
     };
     let legend: HTMLElement | null = null;
-    const size = new ResizeObserver(() => place());
+    const size = new ResizeObserver(() => (legend?.isConnected ? under() : place()));
     const place = (): void => {
       // A symbol whose price is not one to trade at has none, and while another pane fills the chart they would lie on its legend.
       el.hidden = !options.flag('buttons') || (c.data.length === 0 && !c.late) || !c.panes.rect(MAIN);
       // The legend makes the box of a pane when it has something for it.
       const now = c.root.querySelector<HTMLElement>(`.legend[data-pane="${MAIN}"] .legend-rows`);
-      if (now !== legend) {
-        size.disconnect();
-        legend = now;
-        if (now) size.observe(now);
-      }
+      legend = now;
+      // Watched anew, it is measured once more when the frame is done: a row may be gone just now and back before the
+      // observer has seen it, and then its size has not changed.
+      size.disconnect();
+      if (now) size.observe(now);
+      under();
+    };
+    const under = (): void => {
       const pane = c.panes.rects()[0];
       // Under the text of the legend, which keeps clear of the names on a left scale.
       const pad = legend ? parseFloat(getComputedStyle(legend).paddingLeft) : 8;
