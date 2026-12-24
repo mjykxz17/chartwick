@@ -91,6 +91,7 @@ func TestAnotherAddressIsChecked(t *testing.T) {
 		for host, dial := range map[string]string{"example.com": "127.0.0.2:" + port, "other.test": ""} {
 			good.Store(0)
 			tr := http.DefaultTransport.(*http.Transport).Clone()
+			tr.Proxy = nil // none from the environment: a proxied request is not steadied
 			tr.TLSClientConfig = &tls.Config{RootCAs: pool}
 			tr.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
 				if dial == "" {
