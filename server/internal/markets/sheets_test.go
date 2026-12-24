@@ -87,6 +87,7 @@ func openReported(t testing.TB, f *fakeReports, n int, dir string, c *clock) *St
 func (s *Store) reads(t testing.TB, n int) (wait time.Duration) {
 	t.Helper()
 	for range n {
+		s.wg.Wait() // no report is read while a look before has the filings asked for
 		var more bool
 		if wait, more = s.sheetsStep(); !more {
 			t.Fatal("the work has ended")
