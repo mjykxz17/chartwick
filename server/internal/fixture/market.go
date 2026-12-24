@@ -18,7 +18,7 @@ import (
 type calendar int
 
 const (
-	calStock  calendar = iota // New York 9:30 to 16:00, with 4:00 to 20:00 around it
+	calStock  calendar = iota // New York 9:30 to 16:00 (13:00 on a short day), with 4:00 to 20:00 (17:00) around it
 	calFuture                 // 18:00 the evening before to 17:00
 	calCrypto                 // every day, all day, UTC
 	calIndex                  // from its market's open for a day of len
@@ -164,6 +164,19 @@ func newSeries(s spec, until time.Time) *series {
 			}
 			v.regular[1] = v.regular[0] + s.len.Milliseconds()
 			v.label = v.regular[0]
+		}
+		if usual := at(d, 16, 0); market.IsUSStock(s.symbol) || market.IsUSIndex(s.symbol) || s.symbol == "CBOE:VIX" {
+			_, closes, ok := market.USSessionOf(at(d, 12, 0))
+			if !ok { // a holiday closedOn does not have: the walk goes on, so the other days are as they were
+				last = v.close
+				continue
+			}
+			if closes < usual { // a short day
+				v.regular[1] -= usual - closes
+				if v.post[1] > 0 {
+					v.post = [2]int64{v.regular[1], v.post[1] - (usual - closes)}
+				}
+			}
 		}
 		span := s.vol * (0.3 + 0.7*r.Float64())
 		v.high = w.round(max(v.open, v.close) * (1 + span*r.Float64()))

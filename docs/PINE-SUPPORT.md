@@ -29,7 +29,7 @@ from the definition, not from the engine. "Partly" says what differs. The tester
 | `array.*` `matrix.*` `map.*` | yes | `percentrank` divides by n − 1. An index that is na: `get` and `remove` give na, `set` does nothing, `insert` appends; `fill` and `slice` take it for the begin or the end, and stop the script for an index below 0 or past the end. An eigenvalue that is not real is na |
 | `color.*` | yes | |
 | `ta.*` | yes | `rci` gives ties their mean rank. `percentrank(x, n)` compares with the n values before the bar, itself not among them, so its first value is on bar n. `bbw` is in percent, `kcw` a ratio. `hma` rounds both its lengths down, as Hull's formula does. `mfi` is 100 where every value of the window rose. Anchored `vwap` with bands included |
-| `time`, `time_close`, `timestamp`, `year` … `weekofyear`, `time_tradingday` | yes | Time zones by IANA name or `UTC±h`. `time_close` is the end of the session where the hours are known: 16:00 for a day of a US stock. No exchange holidays and no short days |
+| `time`, `time_close`, `timestamp`, `year` … `weekofyear`, `time_tradingday` | yes | Time zones by IANA name or `UTC±h`. `time_close` is the end of the session where the hours are known: 16:00 for a day of a US stock, 13:00 on a short one. Holidays and short days are known of New York's stock exchanges alone |
 | `timeframe.*` `session.*` `barstate.*` | yes | `session.*` needs `SymbolInfo.Hours`. Tick timeframes do not exist here |
 | `syminfo.*` | partly | Known: ticker, type, currencies, description, time zone, tick, session. Of US stocks also the company's name, sector and industry (GICS words, others than the reference uses) and `shares_outstanding_total`, out of the table of stocks: the filed number, or one of three digits. Employees, holders, floating shares, recommendations and targets are na: no free source |
 | `chart.*` | partly | The visible range comes from the page; scripts that read it run again shortly after the view has moved. Elsewhere (alerts, lists) it is the first and the last bar |
@@ -67,7 +67,7 @@ indicators of the library and the orders of its strategies.
 
 | What | Known from | Checked by |
 |---|---|---|
-| A bar | the end of its session, not the next opening: a stock's day at 16:00 New York, a future's at 17:00, a currency's or a coin's at midnight of its clock; a week with its Friday. The last hour of a stock's day is half an hour | at closing; `TestAStocksDayEndsAtItsClose` |
+| A bar | the end of its session, not the next opening: a stock's day at 16:00 New York, or 13:00 where the exchanges close early, a future's at 17:00, a currency's or a coin's at midnight of its clock; a week with its Friday, or with the Thursday before a Friday that is a holiday in New York. The last hour of a stock's day is half an hour | at closing; `TestAStocksDayEndsAtItsClose`, `TestAStocksShortDayEndsAtItsClose`, `TestBarEndsAroundHolidays` |
 | `request.security`, longer bars of the same symbol | the close of the last bar in them. The newest bar shows the one going on until it is complete itself, then what it shows in history | at closing; `TestAClosedBarKeepsItsValues` |
 | `request.security`, other symbols | the end of their bar, when that is no later than the end of the chart's: beside a day of a US stock are the same day of Tokyo, and the day before of a coin or a future, whose day ends later. For their price at 16:00 ask for shorter bars, `"60"`. One allowance: a day that ends up to 15 minutes later counts as the same (the VIX, 16:15) | at closing; `TestDaysOfOtherMarkets`, `TestAFuturesWeek` |
 | `request.security_lower_tf` | bars that were completed since the chart's bar before closed, up to its own close; those of a night belong to the day after it | at closing; `TestAStocksDayEndsAtItsClose` |
@@ -81,7 +81,7 @@ indicators of the library and the orders of its strategies.
 | Currency rates, `currency=` | the end of their day | at closing |
 | Positioning reports (COT) | their release on Friday afternoon, not the Tuesday they are of; on Monday where a holiday from Tuesday to Friday holds them up | `TestReleased` |
 | Orders of a strategy | placed at the close, filled at the next opening; at the close itself only with `process_orders_on_close` | eight strategies against a second broker in Python (`docs/STRATEGY.md`, “The check”); in replay against a market with another future (`TestReplayKeepsStrategiesFromTheFuture`); all strategies of the library at closing |
-| Alerts at the close of a bar | when the bar has its last prices: see “How long a close takes”. When the source changes before the bar is complete the later of the two counts | `TestACloseIsJudgedOnItsLastPrices`, `TestABarOfALateSourceIsNotOverByTheClock`, `TestTheCloseFromTwoSources`, `TestLateIsTheSourceInUse` |
+| Alerts at the close of a bar | when the bar has its last prices: see “How long a close takes”. When the source changes before the bar is complete the later of the two counts | `TestAnAlertAtAnEarlyClose`, `TestACloseIsJudgedOnItsLastPrices`, `TestABarOfALateSourceIsNotOverByTheClock`, `TestTheCloseFromTwoSources`, `TestLateIsTheSourceInUse` |
 | Prices adjusted for dividends | not at the time: older prices are lower by the dividends paid since. Gains then count the dividends, and rules on ratios of prices see no difference; rules on a price in dollars, or on price against earnings, do. The tester says so and how to switch it off. Splits are always adjusted for | the note “adjusted” of the tester |
 | `syminfo.*` (shares, sector, industry), `timenow` | not at all: they are of today on every bar | — |
 
@@ -129,9 +129,15 @@ Checked by `TestWhenAScriptIsHeard`, `TestAnAlertBeginsWithinABar`, `TestTickerA
 `TestAStrategyIsHeardAtTheClose` and `TestBarsSeenLive` (`upstream/work/pine`). How it should be is what is generally known of the language; the
 official pages were not read for it.
 
-Not known here: exchange holidays and short days. A week that ends on a Thursday counts as complete from its Friday's close
-on when it is the newest, and with the Thursday later; on a day that ends at 13:00 what other markets did until 16:00 is
-taken as known. Positioning reports that a closed government held up for weeks are dated as if they had come in time.
+Holidays and short days are known of the New York stock exchanges: for US stocks and funds, the S&P 500, the Dow Jones, the
+Nasdaq Composite and the VIX. On a short day the regular session ends at 13:00, the after-hours at 17:00 and the VIX at 13:15.
+They are worked out from today's standing rules (`upstream/work/market/uscalendar.go`), which for 2026 to 2028 give the days the
+NYSE has announced. Closures for a single occasion are not among them, and in the past, when the rules were others, a day may end
+at 13:00 here that did not. A bar of a day that the rules call a holiday ends at 16:00.
+
+Not known here: holidays and short days of all other markets, American futures and the dollar index among them. There a week that
+ends on a Thursday counts as complete from its Friday's close on when it is the newest, and with the Thursday later; on a short
+day what other markets did until the usual close is taken as known. Positioning reports that a closed government held up for weeks are dated as if they had come in time.
 
 ## Strategies
 

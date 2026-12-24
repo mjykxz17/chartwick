@@ -103,6 +103,56 @@ plot(session.islastbar ? 1 : 0)
 	checkPlot(t, m, 2, 0, 1, 0, 0)
 }
 
+// On the day before Christmas New York closes at 13:00, and on the day itself
+// not at all. A symbol that does not keep its calendar is as on other days.
+func TestAStocksShortDayEndsAtItsClose(t *testing.T) {
+	ny := zone(t, "America/New_York")
+	at := func(day, h, m int) int64 { return time.Date(2026, 12, day, h, m, 0, 0, ny).UnixMilli() }
+	data := &source{bars: map[string][]market.Bar{"COIN 60": clock(at(23, 0, 0), 24*6), "VIX D": barsAt(at(23, 3, 0), at(24, 3, 0), at(28, 3, 0))},
+		info: map[string]SymbolInfo{"VIX": {Trades: "0300-1615", Timezone: "America/New_York", Weekdays: true, Calendar: CalendarUS}}}
+	run := func(calendar, tf string, ms int64, body string, ts ...int64) *Machine {
+		env := nyStocks(ny, tf, ms)
+		env.Info.Calendar = calendar
+		return runData(t, body, barsAt(ts...), env, data)
+	}
+	days := `
+plot((time_close - time) / 3600000)
+plot(request.security("COIN", "60", close))
+plot(request.security("VIX", "D", close))
+`
+	m := run(CalendarUS, "D", dayMs, days, at(23, 9, 30), at(24, 9, 30), at(28, 9, 30))
+	checkPlot(t, m, 0, 6.5, 3.5, 6.5)
+	checkPlot(t, m, 1, 16, 24+13, 5*24+16) // not what the coin did until 16:00
+	checkPlot(t, m, 2, 1, 2, 3)            // which ends at 13:15 then
+	m = run("", "D", dayMs, days, at(23, 9, 30), at(24, 9, 30), at(28, 9, 30))
+	checkPlot(t, m, 0, 6.5, 6.5, 6.5)
+	checkPlot(t, m, 1, 16, 24+16, 5*24+16)
+
+	hours := `
+plot((time_close - time) / 3600000)
+plot(session.islastbar_regular ? 1 : 0)
+plot((time_close("W") - time) / 3600000)
+`
+	m = run(CalendarUS, "60", hour, hours, at(23, 12, 30), at(23, 15, 30), at(24, 11, 30), at(24, 12, 30))
+	checkPlot(t, m, 0, 1, 0.5, 1, 0.5)
+	checkPlot(t, m, 1, 0, 1, 0, 1)
+	checkPlot(t, m, 2, 24.5, 21.5, 1.5, 0.5) // the week ends on Thursday at 13:00
+	m = run("", "60", hour, hours, at(24, 11, 30), at(24, 12, 30))
+	checkPlot(t, m, 0, 1, 1)
+	checkPlot(t, m, 1, 0, 0)
+
+	// What trades after 13:00 is the evening's.
+	env := nyStocks(ny, "60", hour)
+	env.DayOf = opensAt(ny, 4, 0)
+	env.Info.Calendar, env.Info.Session, env.Info.Trades = CalendarUS, "extended", "0400-2000"
+	m = runData(t, `
+plot(session.ismarket ? 1 : session.ispostmarket ? 2 : 0)
+plot((time_close - time) / 3600000)
+`, barsAt(at(23, 9, 0), at(23, 14, 0), at(23, 19, 0), at(24, 12, 0), at(24, 13, 0), at(24, 16, 0)), env, data)
+	checkPlot(t, m, 0, 0, 1, 2, 1, 2, 2)
+	checkPlot(t, m, 1, 1, 1, 1, 1, 1, 1)
+}
+
 // The day of a market further west is over when that market closes, the day of
 // one further east has been for hours, and tomorrow's is not known.
 func TestDaysOfOtherMarkets(t *testing.T) {

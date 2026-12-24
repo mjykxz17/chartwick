@@ -177,6 +177,9 @@ func setHours(out *pine.SymbolInfo, symbol, interval string, in provider.Info) {
 	if out.Weekdays = market.IsListed(base); out.Weekdays {
 		out.Trades = "0000-2400" // the most there is, but for the weekend
 	}
+	if market.IsUSStock(base) || market.IsUSIndex(base) || strings.HasPrefix(base, "CBOE:") {
+		out.Calendar = pine.CalendarUS
+	}
 	switch {
 	case market.IsCnFuture(base): // from the night before; some end at 15:00
 		out.Trades = "2100-1515"

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"candle/market"
 )
 
 // The calendar: which period a time is in, sessions, and time() and
@@ -293,6 +295,11 @@ func (m *Machine) hours(i int) int {
 	if spec == "" || m.env.IntervalMs >= dayMs {
 		return hoursRegular
 	}
+	if keepsUS(&m.env) { // on a short day the evening begins at 13:00
+		if _, closes, ok := market.USSessionOf(m.bars[i].T); ok && m.bars[i].T >= closes {
+			return hoursPost
+		}
+	}
 	at := time.UnixMilli(m.bars[i].T).In(m.env.Loc)
 	cur, first := at.Hour()*60+at.Minute(), math.MaxInt
 	for part := range strings.SplitSeq(hours, ",") {
@@ -326,7 +333,7 @@ func (m *Machine) edge(i, step int, regular bool) bool {
 		return true
 	}
 	z, t := m.trades(), m.bars[i].T
-	if hours := readHours(m.info().Hours, m.env.Loc); regular && hours.on {
+	if hours := readHours(m.info().Hours, m.env.Loc, keepsUS(&m.env)); regular && hours.on {
 		z = &hours
 	}
 	if z.on { // the next one is still to come, but the clock tells
