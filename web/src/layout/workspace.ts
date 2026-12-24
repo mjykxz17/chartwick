@@ -244,6 +244,8 @@ export class Workspace implements ChartHost {
     return prefs.get(AUTO, true);
   }
   set autosave(on: boolean) {
+    // What was changed until now is still stored by itself.
+    this.flush();
     prefs.set(AUTO, on);
     if (on) void this.store();
     this.events.emit('layout', undefined);
