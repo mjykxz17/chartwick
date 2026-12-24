@@ -2,6 +2,8 @@ import { DESKTOP, PASSWORD, PHONE, ready, TABLET } from '../lib.mjs';
 
 /** Setup, sign-in, and a look at every screen size in both themes. */
 export default async function (t) {
+  // Every page stays open and stores what it was opened with: of two at once the second is refused, and does it again.
+  t.expected.push(/status of 409/);
   await t.step('first start: code and password', async () => {
     const page = await t.open({ signedIn: false });
     const fields = page.locator('.auth-form input');

@@ -216,7 +216,8 @@ export default async function (t) {
     await click(page, r, 0.3, 0.3);
     const [x, y] = at(r, 0.3, 0.3);
     await page.mouse.dblclick(x + 20, y + 14);
-    await page.waitForSelector('.draw-text-editor');
+    // It gets the focus a moment after it is there; letters typed before go to the chart.
+    await page.waitForSelector('.draw-text-editor:focus');
     await page.keyboard.type('Level');
     await page.keyboard.press('Tab');
     await page.keyboard.type('Price');

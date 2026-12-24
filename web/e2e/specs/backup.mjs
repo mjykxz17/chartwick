@@ -16,7 +16,7 @@ const doc = (page, path, data) => page.evaluate(async ([p, d]) => {
 }, [path, data]);
 /** Without what the page stores of its own accord a moment after it opens, and in one order. */
 const still = (x) => JSON.parse(JSON.stringify(x, (k, v) => {
-  if (['alertsSeen', 'barSpacing'].includes(k)) return undefined;
+  if (['alertsSeen', 'barSpacing', 'layoutRecent'].includes(k)) return undefined;
   return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v;
 }));
 /** What there is, without what every save changes. */

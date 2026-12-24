@@ -97,6 +97,8 @@ export default async function (t) {
 
   await t.step('messages outlast a reload, not a sign-out', async () => {
     await mistake(page, t);
+    // The file is read first.
+    await count(page, '1');
     await page.reload();
     await ready(page);
     await count(page, '1');

@@ -531,9 +531,14 @@ export default async function portfolio(t) {
     await phone.locator('.pf-chips [data-portfolio]', { hasText: 'Savings' }).first().click();
     const press = (sel) => async () => longPress(phone, await middle(phone, sel));
     const left = [];
-    const add = phone.locator('.pf-chips > :last-child');
-    await add.scrollIntoViewIfNeeded();
-    const box = await add.boundingBox();
+    // The row is drawn anew once the other portfolio is there.
+    await settled(phone);
+    const box = await phone.evaluate(() => {
+      const el = document.querySelector('.pf-chips > :last-child');
+      el.scrollIntoView({ block: 'nearest' });
+      const { x, y, width } = el.getBoundingClientRect();
+      return { x, y, width };
+    });
     t.ok(box.x >= 0 && box.x + box.width <= 390, `the row of portfolios can be moved to its end: ${JSON.stringify(box)}`);
     await t.shot(phone, 'phone-chips-end');
     for (const [id, sel] of [['holdings', '.st-row[data-row="US:MSFT"]'], ['transactions', '.pf-grid .st-row'], ['breakdown', '.pf-part'], ['performance', '.pf-plot .st-plot']]) {

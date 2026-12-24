@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   specs:
-    name: web/e2e, part ${{ matrix.part }} of 6
+    name: web/e2e, part ${{ matrix.part }} of 10
     # A branch of this repository is tested by its push; only forks need the pull request.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +47,7 @@ jobs:
           unshare -Urn true
       - run: node web/e2e/run.mjs
         env:
-          CHARTWICK_SHARD: ${{ matrix.part }}/6
+          CHARTWICK_SHARD: ${{ matrix.part }}/10
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

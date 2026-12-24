@@ -186,8 +186,12 @@ export default async function (t) {
   };
   await every(page, 'depth.row, an order in it', rowMenu(-5), flat, ['depth.cancelAt', 'depth.flat']);
   const chip = async () => {
-    const r = await page.locator('.depth-own b').boundingBox();
-    await rightClick(page, { x: r.x + r.width / 2, y: r.y + r.height / 2 });
+    // The rows are drawn anew with every answer of the server: found and measured in one go.
+    const at = await page.waitForFunction(() => {
+      const r = document.querySelector('.depth-own b')?.getBoundingClientRect();
+      return r?.width > 0 && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await rightClick(page, await at.jsonValue());
   };
   await every(page, 'orderLine in the ladder', chip, flat);
   const headMenu = async () => rightClick(page, await page.locator('.depth .panel-title').boundingBox().then((r) => ({ x: r.x + 20, y: r.y + r.height / 2 })));

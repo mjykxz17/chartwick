@@ -208,6 +208,8 @@ export default async function (t) {
     await every(page, 'script.output, marked', async () => rightClick(page, await middle(page, cell('Short'))), ['output.copyMarked']);
     await page.evaluate(() => window.getSelection().removeAllRanges());
     await every(page, 'script.tab', async () => rightClick(page, await middle(page, tab(key))));
+    // Removed and brought back by the last entry, it has its tables again only after it has run.
+    await page.waitForSelector(cell('Long 2'));
     await every(page, 'legend.indicator', async () => rightClick(page, await middle(page, `.legend-row[data-row="${key}"] .legend-title`)), (x) => x.id.startsWith('output.'));
   });
 
