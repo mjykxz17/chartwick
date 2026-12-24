@@ -165,6 +165,10 @@ export default async function (t) {
     await until(page, (s) => document.querySelector(s)?.hidden === true, chain);
     const p = await start();
     await p.route(/api\/company\/chain/, (r) => r.fulfill({ json: { symbol: 'BITSTAMP:BTCUSD', status: 'unavailable', asOf: 0 } }));
+    // It may have opened with that very coin, whose figures it then has.
+    await p.reload();
+    await ready(p);
+    await p.evaluate(() => window.__chartwick.panels.open('details'));
     await show(p, 'BITSTAMP:BTCUSD');
     await until(p, (s) => document.querySelector(s)?.textContent.includes('does not answer'), chain);
     await p.close();

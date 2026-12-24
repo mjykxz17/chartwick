@@ -195,6 +195,8 @@ export default async function (t) {
   });
 
   await t.step('phone', async () => {
+    // The others would store the same layout with other labels.
+    for (const c of t.pages.splice(0)) await c.close();
     const phone = await t.open({ viewport: PHONE, touch: true });
     await start(phone, 'US:TEST', '1h');
     await set(phone, { scales: { prevCloseLabel: true, highLowLabel: true } });

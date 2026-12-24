@@ -55,8 +55,13 @@ export default async function (t) {
   await t.step('an order goes to the share itself, in dollars, and stands at the rate of now', async () => {
     const price = await page.evaluate(() => window.__chartwick.chart().data.bars.at(-1).close * 0.995);
     const wanted = price / 0.995 / (await closes(page, 'US:AAPL', '1h')).at(-1)[1];
-    await menuAt(page, await spot(page, { back: 30, price }));
     const entry = menuItem(page, 'paper.at', 'Buy');
+    // The rate of now comes after the bars; without it nothing is offered.
+    for (const end = Date.now() + 10_000; ; await page.waitForTimeout(100)) {
+      await menuAt(page, await spot(page, { back: 30, price }));
+      if ((await entry.count()) > 0 || Date.now() > end) break;
+      await closeMenus(page);
+    }
     t.ok(/USD$/.test((await entry.innerText()).trim().split('\n')[0]), `the entry says dollars: ${await entry.innerText()}`);
     await entry.click();
     await page.locator('.dialog .btn.primary').last().click();

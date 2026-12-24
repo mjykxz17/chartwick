@@ -92,6 +92,28 @@ export async function closeMenus(page) {
   for (let i = 0; i < 6 && (await menuOpen(page)); i++) await page.keyboard.press('Escape');
 }
 
+/** The middle of what `selector` finds, once it stands still and nothing, such as a closing window, covers it. */
+export async function steady(page, selector) {
+  const end = Date.now() + 10_000;
+  for (;;) {
+    const p = await page.evaluate(async (sel) => {
+      const middle = () => {
+        const el = document.querySelector(sel);
+        const r = el?.getBoundingClientRect();
+        const at = r && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        return at && el.contains(document.elementFromPoint(at.x, at.y)) ? at : null;
+      };
+      const was = middle();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const now = middle();
+      return was && now && was.x === now.x && was.y === now.y ? now : null;
+    }, selector);
+    if (p) return p;
+    if (Date.now() > end) throw new Error(`"${selector}" is not there, covered, or does not stand still`);
+    await page.waitForTimeout(20);
+  }
+}
+
 /** Clicks an entry in its middle, once it stands still and nothing covers it. */
 async function press(page, level, index) {
   const p = await page.evaluate(

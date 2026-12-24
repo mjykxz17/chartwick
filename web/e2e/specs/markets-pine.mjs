@@ -156,7 +156,8 @@ export default async function (t) {
     await t.shot(page, 'signals');
     // It comes back with its conditions.
     await pick(page, 'relative strength index', 'lib:rsi');
-    t.equal(await page.locator('[data-cond]').count(), 0, 'the other one has none');
+    // The other one has none.
+    await page.waitForFunction(() => !document.querySelector('[data-cond]'));
     await pick(page, 'my cross', id);
     await page.waitForSelector('[data-cond="s0"]:has-text("Up in the last 5 days")');
   });

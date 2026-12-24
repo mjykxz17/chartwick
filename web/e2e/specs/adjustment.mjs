@@ -15,7 +15,8 @@ export default async function (t) {
   };
   const button = page.locator('.statusbar [data-command="chart.adj"]');
   const asked = [];
-  page.on('request', (r) => { if (r.url().includes('/api/bars')) asked.push(new URL(r.url()).searchParams.get('adj')); });
+  // Before and after the hours of the exchange the label of that price asks for a minute's bar of its own.
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/bars' && u.searchParams.get('tf') === '1D') asked.push(u.searchParams.get('adj')); });
 
   await start(page, 'US:AAPL', '1D');
   const usual = await open();

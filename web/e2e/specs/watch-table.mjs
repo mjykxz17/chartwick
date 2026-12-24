@@ -255,6 +255,9 @@ export default async function (t) {
     await t.shot(page, 'long');
     await page.evaluate(() => window.__chartwick.store.update((s) => { s.activeWatchlist = s.watchlists[0].id; s.watchlists = s.watchlists.filter((w) => w.id !== 'other'); }));
     await settled(page);
+    // A list that is read already is shown as far down as the one before.
+    await page.locator('.wt-scroll').evaluate((e) => (e.scrollTop = 0));
+    await page.waitForSelector('.wt-row[data-symbol="US:MSFT"]');
   });
 
   await t.step('every entry of the menus', async () => {

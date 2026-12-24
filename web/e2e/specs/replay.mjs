@@ -172,7 +172,8 @@ export default async function (t) {
     const bars = [];
     page.on('request', (r) => {
       const u = new URL(r.url());
-      if (u.pathname === '/api/bars' && !u.searchParams.has('from') && !u.searchParams.has('before')) bars.push(Number(u.searchParams.get('to')));
+      // Not the minute's bar that the label of the price before and after hours asks for, at those hours only.
+      if (u.pathname === '/api/bars' && u.searchParams.get('tf') === '5m' && !u.searchParams.has('from') && !u.searchParams.has('before')) bars.push(Number(u.searchParams.get('to')));
     });
     await page.reload();
     await ready(page);

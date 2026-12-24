@@ -9,6 +9,8 @@ export default async function (t) {
   await start(page, 'US:TEST', '1h');
   await run(page, 'indicator.add', { id: 'lib:ema', name: 'EMA' });
   await page.mouse.move(700, 300);
+  // Another tab opens what is stored.
+  await until(page, async () => { const c = (await (await fetch('/api/docs/layout?full=1')).json()).docs[0]?.data.charts[0]; return c?.tf === '1h' && c.indicators.length === 1; });
   const pictures = () => page.evaluate(async () => ((await (await fetch('/api/docs/misc')).json()).docs ?? []).filter((d) => d.id.startsWith('shot-')).length);
 
   await t.step('the address of a picture', async () => {

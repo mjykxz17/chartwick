@@ -89,6 +89,23 @@ export async function signIn(server) {
   });
 }
 
+/**
+ * An element that is drawn anew between being found and being measured has no box: then the new one is measured.
+ * What stays invisible still gives null.
+ */
+function steadyBoxes(page) {
+  const locator = Object.getPrototypeOf(page.locator('body'));
+  if (locator.steady) return;
+  const once = locator.boundingBox;
+  locator.steady = true;
+  locator.boundingBox = async function boundingBox(...args) {
+    for (const end = Date.now() + 2000; ; await new Promise((r) => setTimeout(r, 20))) {
+      const box = await once.apply(this, args);
+      if (box || Date.now() > end) return box;
+    }
+  };
+}
+
 /** A page of its own; every console error and exception is collected and fails the spec at the end. */
 export async function openPage(t, { viewport = DESKTOP, touch = false, theme, lang = 'en-US', signedIn = true } = {}) {
   // What a service worker fetches, `page.route` does not see; install.mjs is the spec about it.
@@ -120,6 +137,7 @@ export async function openPage(t, { viewport = DESKTOP, touch = false, theme, la
     if (fn.constructor.name === 'AsyncFunction') throw new Error('use until() for an async function');
     return wait(fn, ...more);
   };
+  steadyBoxes(page);
   // The machine changing its network in the middle of a load leaves a page without styles or scripts.
   for (let left = 2; ; left--) {
     changed = false;

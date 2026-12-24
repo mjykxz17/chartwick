@@ -117,6 +117,7 @@ export default async function (t) {
   await t.shot(page, 'pane-alone');
   await habit('and another gives all back', 1, async () => u.double(await pane()), () => window.__chartwick.chart().panes.rects().length === 2);
   t.equal(await page.locator('.paper-quick-box:visible').count(), 1, 'buy and sell are back');
+  await page.waitForTimeout(300);
   const edge = await page.evaluate(() => { const c = window.__chartwick.chart(); const r = c.panes.rects(); return { y: c.root.getBoundingClientRect().top + r[1].top - 1, h: r[1].height }; });
   await habit('the line between the panes is dragged', 1, () => u.drag({ x: 500, y: edge.y }, { x: 500, y: edge.y - 80 }), (h) => window.__chartwick.chart().panes.rects()[1].height > h + 50, edge.h);
 

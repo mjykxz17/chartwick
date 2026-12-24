@@ -37,8 +37,13 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: make web fixture
-      - name: The headless Chromium of the locked playwright-core
-        run: npx playwright-core install --with-deps chromium-headless-shell
+      # Seconds as a rule; a mirror of Ubuntu that hangs is asked again and goes on where it was.
+      - name: The headless Chromium of the locked playwright-core, with its libraries and fonts
+        run: |
+          for try in 1 2 3; do
+            timeout 240 npx playwright-core install --with-deps chromium-headless-shell && exit 0
+          done
+          exit 1
         working-directory: web
       # run.mjs gives the specs a network without the internet, so no live market data can get in. Ubuntu 24.04 forbids that by default.
       - name: Allow a network of its own, and insist on it
