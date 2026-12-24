@@ -672,4 +672,5 @@ Layouts, drawings, templates and preferences come from older and newer versions,
   Chromium with `playwright-core`, writes screenshots to `web/e2e/out/<spec>/`. Every feature adds a spec that really clicks through it.
   Before: `make fixture` (again after server changes) and `npx vite build` in `web`; then
   `node web/e2e/run.mjs [name…]` (`'contextmenu*'` runs all that begin so; no name runs all). `CHARTWICK_STEP=words` runs only the steps
-  whose names contain the words. `CHARTWICK_DIST=<folder>` takes the pages from another build. A console error fails a spec. In the page, `window.__chartwick` has `commands`, `workspace`, `store`, `panels`, `chart()`.
+  whose names contain the words. `CHARTWICK_DIST=<folder>` takes the pages from another build. `CHARTWICK_SHARD=2/6` runs the second of six parts, as GitHub does
+  (`.github/workflows/browser.yml`). A console error fails a spec. In the page, `window.__chartwick` has `commands`, `workspace`, `store`, `panels`, `chart()`.

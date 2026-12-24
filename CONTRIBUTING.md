@@ -12,7 +12,8 @@ make test      # Go and TypeScript tests; needs no network once the packages are
 make fixture   # the same server on made-up markets, to work on the page (docs/API.md, "Fixture server")
 ```
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the parts are cut. The browser tests in `web/e2e` are not part of `make test`.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the parts are cut. The browser tests in `web/e2e` are not part of `make test`;
+they run on every push, on made-up markets and without the internet (`.github/workflows/browser.yml`).
 
 ## What is welcome
 
