@@ -166,7 +166,12 @@ func newSeries(s spec, until time.Time) *series {
 			v.label = v.regular[0]
 		}
 		if usual := at(d, 16, 0); market.IsUSStock(s.symbol) || market.IsUSIndex(s.symbol) || s.symbol == "CBOE:VIX" {
-			if _, closes, ok := market.USSessionOf(at(d, 12, 0)); ok && closes < usual { // a short day
+			_, closes, ok := market.USSessionOf(at(d, 12, 0))
+			if !ok { // a holiday closedOn does not have: the walk goes on, so the other days are as they were
+				last = v.close
+				continue
+			}
+			if closes < usual { // a short day
 				v.regular[1] -= usual - closes
 				if v.post[1] > 0 {
 					v.post = [2]int64{v.regular[1], v.post[1] - (usual - closes)}
