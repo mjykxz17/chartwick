@@ -19,6 +19,7 @@ type tradingHours struct {
 	loc      *time.Location
 	from, to int
 	on       bool
+	us       bool // by CalendarUS
 	// The last answer of nextClose holds from since up to till.
 	since, till int64
 }
@@ -34,8 +35,11 @@ func hoursOf(env *Env) string {
 	}
 }
 
-func readHours(spec string, loc *time.Location) tradingHours {
-	none := tradingHours{spec: spec, loc: loc}
+// keepsUS is whether env's symbol rests on the holidays of CalendarUS.
+func keepsUS(env *Env) bool { return env.Info != nil && env.Info.Calendar == CalendarUS }
+
+func readHours(spec string, loc *time.Location, us bool) tradingHours {
+	none := tradingHours{spec: spec, loc: loc, us: us}
 	z := none
 	hours, _, _ := strings.Cut(spec, ":")
 	for k, part := range strings.Split(hours, ",") {
@@ -53,13 +57,35 @@ func readHours(spec string, loc *time.Location) tradingHours {
 
 // trades is when m's symbol does.
 func (m *Machine) trades() *tradingHours {
-	if spec := hoursOf(&m.env); m.traded.spec != spec || m.traded.loc != m.env.Loc {
-		m.traded = readHours(spec, m.env.Loc)
+	if spec, us := hoursOf(&m.env), keepsUS(&m.env); m.traded.spec != spec || m.traded.loc != m.env.Loc || m.traded.us != us {
+		m.traded = readHours(spec, m.env.Loc, us)
 	}
 	return &m.traded
 }
 
 func (z *tradingHours) overnight() bool { return z.on && z.from > z.to }
+
+// usualClose is the end of trading on the day d as on any other.
+func (z *tradingHours) usualClose(d time.Time) int64 {
+	return time.Date(d.Year(), d.Month(), d.Day(), z.to/60, z.to%60, 0, 0, z.loc).UnixMilli()
+}
+
+// closeOn is the end of trading on the day d, false when a holiday is known.
+func (z *tradingHours) closeOn(d time.Time) (int64, bool) {
+	c := z.usualClose(d)
+	if !z.us {
+		return c, true
+	}
+	noon := time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, z.loc).UnixMilli()
+	if market.USHoliday(noon) {
+		return 0, false
+	}
+	if _, closes, ok := market.USSessionOf(noon); ok {
+		usual := time.Date(d.Year(), d.Month(), d.Day(), 16, 0, 0, 0, z.loc).UnixMilli()
+		c -= usual - closes
+	}
+	return c, true
+}
 
 // nextClose is the first end of trading after t.
 func (z *tradingHours) nextClose(t int64) int64 {
@@ -68,7 +94,7 @@ func (z *tradingHours) nextClose(t int64) int64 {
 	}
 	d := time.UnixMilli(t).In(z.loc)
 	for day := d.Day(); ; day++ {
-		if c := time.Date(d.Year(), d.Month(), day, z.to/60, z.to%60, 0, 0, z.loc).UnixMilli(); c > t {
+		if c, ok := z.closeOn(time.Date(d.Year(), d.Month(), day, 0, 0, 0, 0, z.loc)); ok && c > t {
 			z.since, z.till = t, c
 			return c
 		}
@@ -77,11 +103,15 @@ func (z *tradingHours) nextClose(t int64) int64 {
 
 // closeBefore is the end of the last day of trading before the day d.
 func (z *tradingHours) closeBefore(d time.Time) int64 {
-	d = d.AddDate(0, 0, -1)
-	for d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+	for {
 		d = d.AddDate(0, 0, -1)
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			continue
+		}
+		if c, ok := z.closeOn(d); ok {
+			return c
+		}
 	}
-	return time.Date(d.Year(), d.Month(), d.Day(), z.to/60, z.to%60, 0, 0, z.loc).UnixMilli()
 }
 
 // dayStart is a DayOf by z: days begin as trading does, else at midnight.
@@ -98,7 +128,8 @@ func (z tradingHours) dayStart(t int64) int64 {
 }
 
 // BarEnd is when the bar of env's chart opening at t is complete, by the
-// clock and the hours of its symbol. It knows no holidays and no short days.
+// clock and the hours of its symbol, with the holidays and short days of
+// CalendarUS. Other markets' are not known.
 func BarEnd(env Env, t int64) int64 {
 	if env.Loc == nil {
 		env.Loc = time.UTC
@@ -131,8 +162,16 @@ func (m *Machine) periodClose(tf string, t int64) int64 {
 	if z := m.trades(); z.on {
 		if n, u, ok := parseTF(tf); ok && (u == 'D' || u == 'W' || u == 'M') {
 			// A bar may be stamped at a midnight before its day, by another clock.
-			_, next := m.span(n, u, m.dateOf(t))
+			day := m.dateOf(t)
+			_, next := m.span(n, u, day)
 			c := z.closeBefore(next)
+			if c <= t && z.us && market.USHoliday(day.UnixMilli()) {
+				// A bar of a holiday: the rules have not always been those of
+				// now, so there was trading, to the usual hour.
+				if usual := z.usualClose(day); usual > t {
+					return usual
+				}
+			}
 			for c <= t {
 				_, next = m.span(n, u, next)
 				c = z.closeBefore(next)

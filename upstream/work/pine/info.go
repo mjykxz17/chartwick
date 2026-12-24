@@ -27,6 +27,7 @@ type SymbolInfo struct {
 	Contract       string // the contract a continuous future stands for
 	Hours          string // the exchange's hours in its own time, "0930-1600", for session.*; empty for round the clock
 	Trades         string // the hours its bars cover, where those are others: "1700-1600" from the evening before
+	Calendar       string // whose holidays and short days it keeps: CalendarUS, or empty where they are not known
 	Weekdays       bool   // it rests at the weekend: 3 days are three from Monday to Friday
 	MinTick        float64
 	PointValue     float64 // 1 when 0
@@ -38,6 +39,11 @@ type SymbolInfo struct {
 	Numbers map[string]float64
 }
 
+// CalendarUS is the calendar of the New York stock exchanges. What ends at
+// 16:00 there on other days ends at 13:00 on a short one, and what ends later
+// as much sooner: the after-hours at 17:00, the VIX at 13:15.
+const CalendarUS = "US"
+
 // equal is written out because it is asked at every tick: reflection took a
 // tenth of one. TestSymbolInfoEqual finds a field that is left out.
 func (a *SymbolInfo) equal(b *SymbolInfo) bool {
@@ -45,7 +51,7 @@ func (a *SymbolInfo) equal(b *SymbolInfo) bool {
 		a.Type == b.Type && a.Currency == b.Currency && a.BaseCurrency == b.BaseCurrency && a.Timezone == b.Timezone &&
 		a.Session == b.Session && a.Country == b.Country && a.Industry == b.Industry && a.Sector == b.Sector &&
 		a.VolumeType == b.VolumeType && a.ISIN == b.ISIN && a.Contract == b.Contract && a.Hours == b.Hours &&
-		a.Trades == b.Trades && a.Weekdays == b.Weekdays &&
+		a.Trades == b.Trades && a.Calendar == b.Calendar && a.Weekdays == b.Weekdays &&
 		a.MinTick == b.MinTick && a.PointValue == b.PointValue && a.MinContract == b.MinContract &&
 		a.ExpirationDate == b.ExpirationDate && maps.Equal(a.Numbers, b.Numbers)
 }

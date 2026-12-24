@@ -83,6 +83,14 @@ func USSessionOf(t int64) (open, closes int64, ok bool) {
 	return at(9, 30), at(16, 0), true
 }
 
+// USHoliday is whether the day holding t (Unix ms) in New York is a holiday of
+// the stock exchanges there, no weekend.
+func USHoliday(t int64) bool {
+	d := time.UnixMilli(t).In(newYork)
+	wd := d.Weekday()
+	return wd != time.Saturday && wd != time.Sunday && usHoliday(d)
+}
+
 // USExtended is the pre-market or after-hours of the New York stock exchanges
 // running at t (Unix ms) and when it begins and ends, false outside of both.
 func USExtended(t int64) (s Session, from, to int64, ok bool) {

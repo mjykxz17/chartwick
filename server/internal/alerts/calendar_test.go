@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,92 @@ func TestBarEnds(t *testing.T) {
 	} {
 		if got := barOpen(c[0], c[1], ms(c[2])); got != ms(c[3]) {
 			t.Errorf("%s %s at %s opened %s, want %s", c[0], c[1], c[2], time.UnixMilli(got).UTC(), c[3])
+		}
+	}
+}
+
+// New York's exchanges close at 13:00 on the day before Christmas and stay
+// closed on the day itself and on Good Friday. Nobody else keeps to that.
+func TestBarEndsAroundHolidays(t *testing.T) {
+	newYork, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip(err)
+	}
+	ms := func(s string) int64 {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, newYork)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.UnixMilli()
+	}
+	for _, c := range [][4]string{
+		// A normal day.
+		{"US:SPY", "1h", "2026-12-23 12:30", "2026-12-23 13:30"},
+		{"US:SPY", "1d", "2026-12-23 09:30", "2026-12-23 16:00"},
+		// An early close.
+		{"US:SPY", "5m", "2026-12-24 12:55", "2026-12-24 13:00"},
+		{"US:SPY", "1h", "2026-12-24 12:30", "2026-12-24 13:00"},
+		{"US:SPY", "4h", "2026-12-24 09:30", "2026-12-24 13:00"},
+		{"US:SPY", "1d", "2026-12-24 09:30", "2026-12-24 13:00"},
+		{"US:SPY", "1d", "2026-11-27 09:30", "2026-11-27 13:00"},
+		{"US:SPY", "4h+eth", "2026-12-24 16:00", "2026-12-24 17:00"},
+		{"US:SPY/US:QQQ", "1d", "2026-12-24 09:30", "2026-12-24 13:00"},
+		{"TVC:SPX", "1d", "2026-12-24 09:30", "2026-12-24 13:00"},
+		{"CBOE:VIX", "1d", "2026-12-24 09:30", "2026-12-24 13:15"},
+		// A holiday: the week and the month are over before it.
+		{"US:SPY", "1w", "2026-12-21 00:00", "2026-12-24 13:00"},
+		{"US:SPY", "1w", "2026-03-30 00:00", "2026-04-02 16:00"},
+		{"US:SPY", "1w", "2026-01-19 00:00", "2026-01-23 16:00"}, // which begins with one
+		{"US:SPY", "1M", "2024-03-01 00:00", "2024-03-28 16:00"},
+		{"US:SPY", "1d", "2026-01-01 19:00", "2026-01-02 16:00"}, // the 2nd, stamped at midnight in London
+		{"US:SPY", "1d", "1997-01-20 09:30", "1997-01-20 16:00"}, // no holiday yet: there is a bar
+		// Others.
+		{"CME:ES", "1d", "2026-12-24 00:00", "2026-12-24 17:00"},
+		{"FX:EURUSD", "1h", "2026-12-24 12:30", "2026-12-24 13:30"},
+		{"BITSTAMP:BTCUSD", "1h", "2026-12-24 12:30", "2026-12-24 13:30"},
+		{"HKEX:00700", "1d", "2026-11-26 20:30", "2026-11-27 03:00"},
+		{"TSE:7203", "1w", "2026-12-20 19:00", "2026-12-25 01:30"},
+	} {
+		if got := BarEnd(c[0], c[1], ms(c[2])); got != ms(c[3]) {
+			t.Errorf("%s %s from %s ends %s, want %s", c[0], c[1], c[2], time.UnixMilli(got).In(newYork), c[3])
+		}
+	}
+}
+
+// An alert at the close of a short day comes then, not three hours later.
+func TestAnAlertAtAnEarlyClose(t *testing.T) {
+	for _, c := range []struct{ day, close int }{{23, 21}, {24, 18}} { // 16:00 and 13:00 in New York
+		b := newBench(t)
+		closes := time.Date(2026, 12, c.day, c.close, 0, 0, 0, time.UTC)
+		b.at = closes.Add(-time.Minute)
+		b.bars = []provider.Bar{
+			{T: time.Date(2026, 12, c.day-1, 14, 30, 0, 0, time.UTC).UnixMilli(), O: 1, H: 1, L: 1, C: 1, V: 1},
+			{T: time.Date(2026, 12, c.day, 14, 30, 0, 0, time.UTC).UnixMilli(), O: 1, H: 2, L: 1, C: 2, V: 1},
+		}
+		id := script(b, "Close", `//@version=6
+indicator("Close")
+plot(close)
+alert("said " + str.tostring(close), alert.freq_once_per_bar_close)
+`)
+		b.create(on("US:SPY", "1d", "", Condition{Left: Operand{Type: SrcAlert, IndicatorID: id}}))
+		s, err := provider.ResolveSeries(b.mapper, "US:SPY", "1d", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		look := func(after time.Duration) (said int) {
+			b.at = closes.Add(after)
+			for _, e := range b.OnBars(context.Background(), s, 0) {
+				if e.Message == "said 2" {
+					said++
+				}
+			}
+			return said
+		}
+		if n := look(-time.Second); n != 0 {
+			t.Errorf("December %d: %d before the close", c.day, n)
+		}
+		if n := look(5 * time.Minute); n != 1 {
+			t.Errorf("December %d: %d after the close, want one", c.day, n)
 		}
 	}
 }

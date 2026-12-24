@@ -186,7 +186,7 @@ func (m *Machine) secRun(q *request, r *secRun, key secKey) *secRun {
 	}
 	r.sub.foreign = r.sub.foreign || m.foreign
 	r.own = own
-	r.byKey = own && ms >= m.env.IntervalMs || !own && ms > m.env.IntervalMs && ms >= dayMs && env.Loc.String() == m.env.Loc.String() && hoursOf(&env) == hoursOf(&m.env)
+	r.byKey = own && ms >= m.env.IntervalMs || !own && ms > m.env.IntervalMs && ms >= dayMs && env.Loc.String() == m.env.Loc.String() && hoursOf(&env) == hoursOf(&m.env) && keepsUS(&env) == keepsUS(&m.env)
 	dirty := 0
 	switch {
 	case r.byKey && own:
@@ -311,7 +311,7 @@ func (m *Machine) foreignEnv(f *feed, spec tickerSpec, tf string, ms int64) Env 
 	if env.Tick = f.info.MinTick; env.Tick <= 0 {
 		env.Tick = tickOf(f.bars[len(f.bars)-1].C)
 	}
-	env.DayOf = readHours(hoursOf(&env), f.loc).dayStart
+	env.DayOf = readHours(hoursOf(&env), f.loc, keepsUS(&env)).dayStart
 	return env
 }
 
@@ -340,7 +340,7 @@ func (m *Machine) mergeBars(r *secRun, f *feed, tf string, same bool) (dirty int
 		}
 		env := m.env
 		env.Info, env.Loc, env.Period, env.IntervalMs = &f.info, f.loc, tf, tfMillis(tf, m.env)
-		env.DayOf = readHours(hoursOf(&env), f.loc).dayStart
+		env.DayOf = readHours(hoursOf(&env), f.loc, keepsUS(&env)).dayStart
 		return BarEnd(env, f.bars[at].T)+settles > f.asOf
 	}
 	period := func(t int64) int64 { return t }

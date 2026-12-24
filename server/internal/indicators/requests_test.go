@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"candle/pine"
+
 	"chartwick/internal/bars"
 	"chartwick/internal/provider"
 )
@@ -157,6 +159,12 @@ func TestSymbolInfoForScripts(t *testing.T) {
 	aapl, wide := symbolInfo("US:AAPL", "5m"), symbolInfo("US:AAPL", "5m+eth")
 	if aapl.Type != "stock" || aapl.Currency != "USD" || aapl.Timezone != "America/New_York" || aapl.Hours != "0930-1600" || aapl.Session != "" || wide.Session != "extended" {
 		t.Errorf("%+v %+v", aapl, wide)
+	}
+	for symbol, want := range map[string]string{"US:AAPL": pine.CalendarUS, "TVC:SPX": pine.CalendarUS, "CBOE:VIX": pine.CalendarUS,
+		"CME:ES": "", "TVC:NI225": "", "TVC:UKX": "", "TVC:DXY": "", "HKEX:00700": "", "FX:EURUSD": "", "BTCUSDT": ""} {
+		if got := symbolInfo(symbol, "1d").Calendar; got != want {
+			t.Errorf("%s keeps the calendar %q, want %q", symbol, got, want)
+		}
 	}
 	eng, m := marketEngine(t, time.Date(2026, 3, 20, 20, 0, 0, 0, time.UTC))
 	m.factor = map[string]float64{"US:AAPL": 1, "US:XYZ": 1, "BTCUSDT": 1}
