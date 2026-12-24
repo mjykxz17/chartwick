@@ -296,6 +296,8 @@ export class Workspace implements ChartHost {
       if (!d) return;
       await typesFor(d.data);
       this.stored.set(id, d);
+      // What was changed here a moment ago and waits to be stored must not be drawn over.
+      if (id === this.id) this.saveSoon.flush();
       if (id === this.id && !docs.isDirty('layout', id) && !this.unsaved) this.follow(normalizeLayout(d.data, id));
     }
     this.events.emit('layouts', undefined);

@@ -41,6 +41,8 @@ async function optimise(page) {
   await page.locator('[data-vary]').first().check();
   await page.click('.st-optimize .btn.primary');
   await page.waitForSelector('.st-optimize .st-row', { timeout: 60_000 });
+  // Until the last run is in, the rows are made anew again and again.
+  await page.waitForFunction(() => !document.querySelector('.st-optimize progress')?.checkVisibility(), undefined, { timeout: 60_000 });
 }
 
 /** Clicks every entry of every menu of the strategy tester, then opens them by a long press on a phone. */

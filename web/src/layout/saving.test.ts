@@ -50,3 +50,17 @@ it('"Save" before leaving only leaves once the changes are stored', async () => 
   await asked;
   expect(left).toBe(true);
 });
+
+it('a change that waits to be stored outlives one that another device makes at that moment', async () => {
+  vi.spyOn(prefs, 'get').mockImplementation((_key, or) => or as never);
+  const theirs: LayoutDoc = { ...old, name: 'Theirs' };
+  vi.spyOn(docs, 'get').mockResolvedValue({ id: 'l-1', rev: 5, updatedAt: 0, data: theirs });
+  const put = vi.spyOn(docs, 'put').mockReturnValue(new Promise(() => undefined));
+  vi.spyOn(docs, 'isDirty').mockImplementation(() => put.mock.calls.length > 0);
+  const inside = workspace as unknown as { saveSoon(): void; onDoc(id: string, rev: number, remote: boolean): Promise<void>; follow(next: LayoutDoc): void };
+  const follow = vi.spyOn(inside, 'follow').mockImplementation(() => undefined);
+  inside.saveSoon();
+  await inside.onDoc('l-1', 5, true);
+  expect(put).toHaveBeenCalledWith('layout', 'l-1', changed);
+  expect(follow).not.toHaveBeenCalled();
+});

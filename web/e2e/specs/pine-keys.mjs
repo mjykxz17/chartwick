@@ -132,8 +132,8 @@ export default async function (t) {
     const top = () => page.evaluate(() => document.querySelector('.pine-text .cm-scroller').scrollTop);
     const most = await page.evaluate(() => { const s = document.querySelector('.pine-text .cm-scroller'); return s.scrollHeight - s.clientHeight; });
     const drawn = () => page.evaluate(() => { const c = document.querySelector('.pine-map canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; });
-    await until(page, () => document.querySelector('.pine-map canvas').width > 0);
-    t.ok((await drawn()) > 1000, 'the map is empty');
+    // An empty canvas is 300 pixels wide, too: only what is painted says that it is there.
+    for (const end = Date.now() + 10_000; (await drawn()) <= 1000; await page.waitForTimeout(50)) t.ok(Date.now() < end, 'the map is empty');
     await t.shot(page, 'map');
     await page.mouse.click(box.x + 30, box.y + box.height - 6);
     const there = await top();
