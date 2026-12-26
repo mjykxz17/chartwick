@@ -37,32 +37,44 @@ func (p *played) Klines(context.Context, string, string, int64, int) ([]provider
 
 // As a day begins, the feed of a chart sends the bar of the day before once
 // more. Its close is not the price of now: an alert that is changed at that
-// moment hands every alert on the symbol the price that is known.
+// moment hands every alert on the symbol the price that is known. The clock is
+// the test's own: a bar said to be 30 hours old opens, at a weekend, after the
+// last close, and then rightly counts as the one of the session to come.
 func TestYesterdaysCloseFiresNothingWhenAnAlertIsChanged(t *testing.T) {
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 12, day, hour, minute, 0, 0, time.UTC) }
 	for name, c := range map[string]struct {
-		symbol string
-		timed  bool // the source says when a price was traded
+		symbol    string
+		timed     bool      // the source says when a price was traded
+		yesterday time.Time // when its bar opens, as the source has it
+		now       time.Time
 	}{
-		"a source without times": {"SSE:600519", false},
-		"a source with times":    {"US:TEST", true},
+		"a source without times":           {"SSE:600519", false, at(21, 1, 30), at(22, 1, 31)},
+		"a source with times":              {"US:TEST", true, at(21, 14, 30), at(22, 14, 31)},
+		"after a weekend, without times":   {"SSE:600519", false, at(18, 1, 30), at(21, 1, 31)},
+		"after a weekend":                  {"US:TEST", true, at(18, 14, 30), at(21, 14, 31)},
+		"after half a day and a holiday":   {"US:TEST", true, at(24, 14, 30), at(28, 14, 31)},
+		"a day that opens at New York's 0": {"US:TEST", true, at(24, 5, 0), at(28, 14, 31)},
+		"a day that opens at London's 0":   {"US:TEST", true, at(24, 0, 0), at(28, 14, 31)},
+		"on the Saturday after":            {"US:TEST", true, at(24, 14, 30), at(26, 5, 58)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			clock := func() time.Time { return c.now }
 			prov := &played{scripted{quotes: make(chan provider.Ticker), taken: make(chan struct{})}, make(chan provider.Bar)}
 			mapper, err := provider.LoadMapper("")
 			if err != nil {
 				t.Fatal(err)
 			}
-			store, err := bars.NewStore(prov, bars.Config{})
+			store, err := bars.NewStore(prov, bars.Config{Now: clock})
 			if err != nil {
 				t.Fatal(err)
 			}
-			m, err := alerts.Open(alerts.Config{DataDir: t.TempDir(), Mapper: mapper, Bars: store})
+			m, err := alerts.Open(alerts.Config{DataDir: t.TempDir(), Mapper: mapper, Bars: store, Now: clock})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer m.Close()
-			h := New(prov, mapper, store, Config{Alerts: m, ReconnectBase: time.Millisecond})
+			h := New(prov, mapper, store, Config{Alerts: m, ReconnectBase: time.Millisecond, Now: clock})
 			defer h.Close()
 			h.PinQuotes([]string{c.symbol})
 			page := &client{hub: h, send: make(chan []byte, 64), closed: make(chan struct{}), charts: map[string]*clientChart{}, quoteSymbols: map[string]struct{}{c.symbol: {}}, pendingQ: map[string]QuoteItem{}}
@@ -76,7 +88,7 @@ func TestYesterdaysCloseFiresNothingWhenAnAlertIsChanged(t *testing.T) {
 				t.Helper()
 				q := provider.Ticker{Symbol: c.symbol, Last: price, Open: 90}
 				if c.timed {
-					q.At = time.Now().UnixMilli()
+					q.At = c.now.UnixMilli()
 				}
 				select {
 				case prov.quotes <- q:
@@ -104,7 +116,7 @@ func TestYesterdaysCloseFiresNothingWhenAnAlertIsChanged(t *testing.T) {
 				}
 				return a
 			}
-			yesterday := provider.Bar{T: time.Now().Add(-30 * time.Hour).UnixMilli(), O: 90, H: 91, L: 89, C: 90, V: 1}
+			yesterday := provider.Bar{T: c.yesterday.UnixMilli(), O: 90, H: 91, L: 89, C: 90, V: 1}
 
 			alert("1D", alerts.TriggerBarClose, 1000) // has the bars of the day come
 			bar(yesterday)

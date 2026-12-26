@@ -194,6 +194,16 @@ export async function until(page, fn, arg, { timeout = 10_000 } = {}) {
   }
 }
 
+/**
+ * Closes a page whose work the next one is to find, or not to meet: a context that is closed asks its pages nothing, so
+ * what waits to be saved would be lost, and a page left open saves a moment later and so changes the one opened after it.
+ */
+export async function leave(page) {
+  const kept = await page.evaluate(async () => (await window.__chartwick.workspace.store()) && window.__chartwick.store.saved());
+  if (!kept) throw new Error('the page could not save its work');
+  await page.context().close();
+}
+
 /** The active chart has its bars. */
 export async function ready(page) {
   // On a phone the first cell may be one that is not shown.

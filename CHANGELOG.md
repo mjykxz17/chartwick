@@ -2,6 +2,21 @@
 
 The newest version is at the top. Dates are year-month-day.
 
+## 0.12.1 - 2026-12-26
+
+Four repairs. Nothing in how your data are stored has changed.
+
+### Repaired
+
+- Strategy tester: closed while a report was on its way, it stayed at "Loading…" when it was opened again, until the next price or a press on "Test again". After a change of its inputs it showed the figures of before for some seconds.
+- Script editor: what a run warned of (highs and lows that are too small, for example) could go away again when the script had been put on the chart right after typing.
+- Script editor: what the conversion to version 6 had to say went away after a second or two.
+- Graphs: with several companies on one page, one of them could now and then be missing for a minute, as if its source did not answer.
+
+### Known
+
+- Drawings: on slow processors a chart with option drawings moves a little less smoothly than one with long positions. That was so in 0.12.0 too.
+
 ## 0.12.0 - 2026-12-26
 
 Two lines of development have been joined in this version, so its number is higher than both. That is why there is no 0.5 to 0.11 here.

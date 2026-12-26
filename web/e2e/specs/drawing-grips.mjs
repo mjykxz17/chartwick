@@ -1,4 +1,5 @@
 /** Every tool on every kind of scale: each grip goes where the mouse takes it, the body moves as a whole, and one undo brings each back. */
+import { drawn } from '../menus.mjs';
 import { draw, drawings, plot, run, still, toolList } from './drawing.mjs';
 
 const SCALES = process.env.SCALES?.split(',') ?? ['normal', 'log', 'percent'];
@@ -83,6 +84,8 @@ export default async function (t) {
             if ((await state(page)) !== was) wrong.push(`${id} ${g.id}: not brought back by one undo`);
           }
         }
+        // The bar of the drawing goes back to its place with the next frame, and must not come to lie on the point found.
+        await drawn(page);
         const from = await body(page);
         if (!from) wrong.push(`${id}: no body to be hit`);
         else {

@@ -111,6 +111,16 @@ export default async function (t) {
     t.ok((await page.evaluate(() => window.__chartwick.pine().script.source)).includes('s = ta.sma(close, len)'), 'not tidied');
   });
 
+  await t.step('what the conversion says is still there when the text has been checked again', async () => {
+    await reset(page, '//@version=4\nstudy("Old")\nplot(timeframe.period == "D" ? close : open)\n', 'Old');
+    await run(page, 'pine.convert');
+    const notes = page.locator('.pine-drawer .pine-row.warning');
+    await notes.first().waitFor();
+    await page.waitForTimeout(1500);
+    t.equal(await notes.count(), 1, 'notes of the conversion');
+    await page.evaluate(() => window.__chartwick.pine().drawer(null));
+  });
+
   await t.step('add to the chart, change an input live, cancel puts it back', async () => {
     await reset(page, MINE, 'Mine');
     t.equal(await page.locator('.pine-bar .primary').textContent(), 'Add to chart', 'button');

@@ -1,6 +1,6 @@
 import { run, start } from '../chart.mjs';
 import { openPine } from '../checks-panels.mjs';
-import { PHONE, ready } from '../lib.mjs';
+import { leave, PHONE, ready } from '../lib.mjs';
 
 export const serverArgs = ['-tick', '0'];
 
@@ -101,6 +101,19 @@ export default async function (t) {
     await t.shot(page, 'script');
   });
 
+  await t.step('the warning of a run stays when the check of the same text is answered after it', async () => {
+    const check = '**/api/pine/compile';
+    await page.route(check, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+    const answered = page.waitForResponse((r) => r.url().endsWith('/api/pine/compile') && r.request().postData().includes('atr(11)'));
+    await page.evaluate(async (s) => { const e = window.__chartwick.pine(); e.reset(s, 'Range'); await e.run(); }, SCRIPT.replace('atr(10)', 'atr(11)'));
+    const row = page.locator('.pine-row.warning');
+    await row.first().waitFor();
+    await answered;
+    await page.waitForTimeout(300);
+    t.equal(await row.count(), 1, 'warnings after the check');
+    await page.unroute(check);
+  });
+
   await t.step('the price of a future is no trade', async () => {
     await feed('CME:NQ', { smoothed: true }, 'Sina');
     await start(page, 'CME:NQ', '5m');
@@ -108,6 +121,7 @@ export default async function (t) {
     await start(page, 'CME:NQ', '1D');
     await silent(page);
   });
+  await leave(page);
 
   for (const theme of ['dark', 'light']) { // the light one is kept for the pages after it
     for (const lang of ['en', 'zh-CN']) {
@@ -124,7 +138,7 @@ export default async function (t) {
           await says(p, SAYS[lang][1]);
           t.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'wider than the page');
           if (name === 'phone') await t.shot(p, `${name}-since-${lang}-${theme}`);
-          await p.close();
+          await leave(p);
         }
       });
     }

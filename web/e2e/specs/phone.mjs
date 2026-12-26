@@ -68,7 +68,7 @@ export default async function (t) {
 
   // --- Turning ---------------------------------------------------------------------------------------
   await t.step('turned and turned back the chart shows the same bars', async () => {
-    await page.waitForFunction(() => window.__chartwick.chart().symbol === 'US:QQQ' && window.__chartwick.chart().data.length > 0);
+    await page.waitForFunction(() => { const c = window.__chartwick.chart(); return c.symbol === 'US:QQQ' && !c.stale && !c.loading && c.data.length > 0; }); // until then it shows the bars of the symbol before
     await u.swipe({ x: 100, y: 420 }, { x: 300, y: 425 });
     await page.waitForTimeout(900);
     const [, to] = await range();

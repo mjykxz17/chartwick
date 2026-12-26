@@ -135,6 +135,8 @@ export function createPinePanel(host: HTMLElement): PanelInstance {
   };
 
   // --- Checking while typing ---
+  /** What the check of this text does not know: warnings of its last run, or notes of the conversion. Its answer can come after them. */
+  let known: { source: string; warnings: CompileReport['warnings'] } | null = null;
   let asked: AbortController | null = null;
   let took = 0;
   const check = async (): Promise<void> => {
@@ -150,7 +152,7 @@ export function createPinePanel(host: HTMLElement): PanelInstance {
       const r = await compilePine(source, mine.signal);
       took = performance.now() - start;
       if (mine.signal.aborted || text.text !== source) return;
-      report = r;
+      report = known?.source === source ? { ...r, warnings: known.warnings } : r;
       if (r.ok) text.know(r.names ?? []);
       showProblems();
       draw();
@@ -186,7 +188,7 @@ export function createPinePanel(host: HTMLElement): PanelInstance {
   const open = (next: typeof doc, source: string, at = 0): void => {
     doc = next;
     previewed = false;
-    report = null;
+    report = known = null;
     runtime = null;
     text.open(source, doc.readOnly, at);
     if (doc.id) recentScripts.add(doc.id);
@@ -280,6 +282,7 @@ export function createPinePanel(host: HTMLElement): PanelInstance {
         drawer.setCosts(profiling ? (r.profile ?? []) : null);
         text.showCosts(profiling ? (r.profile ?? []) : null);
         report = { ok: true, title: r.title || report?.title, kind: r.strategy ? 'strategy' : report?.kind, version: report?.version, errors: [], warnings: r.warnings ?? [], inputs: r.inputs };
+        known = { source, warnings: report.warnings };
         showProblems();
         showLogs();
         draw();
@@ -341,6 +344,7 @@ export function createPinePanel(host: HTMLElement): PanelInstance {
       await check();
       if (r.notes.length > 0) {
         report = { ...(report ?? { ok: false, errors: [], inputs: [] }), warnings: [...r.notes.map((n) => ({ message: t(n.key), line: n.line, col: 1, endLine: n.line, endCol: 200 })), ...(report?.warnings ?? [])] };
+        known = { source: text.text, warnings: report.warnings };
         showProblems();
         drawer.show('problems');
       }

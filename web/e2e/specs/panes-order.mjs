@@ -1,4 +1,5 @@
 import { ready, until } from '../lib.mjs';
+import { drawn as frames } from '../menus.mjs';
 
 /** Panes the user has put into another order than their indicators were added in: the page opens again, and with that order. */
 export default async function (t) {
@@ -65,6 +66,8 @@ export default async function (t) {
     });
     t.equal(labels, labels.map(() => 'Add New'), 'the last step after each');
 
+    // The panes are laid out again in the frame after the last step back.
+    await frames(page);
     const box = await page.locator('.shell .chart-root canvas >> visible=true').first().boundingBox();
     const [top, below] = await page.evaluate(() => window.__chartwick.chart().panes.ids().slice(0, 2).map((id) => window.__chartwick.chart().panes.rect(id)));
     const before = await heights();

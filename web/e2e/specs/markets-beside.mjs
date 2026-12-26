@@ -1,5 +1,5 @@
 import { run, serverHelpers } from '../checks-panels.mjs';
-import { PHONE, until } from '../lib.mjs';
+import { leave, PHONE, until } from '../lib.mjs';
 import { closeMenus, longPress } from '../menus.mjs';
 
 export const serverArgs = ['-tick', '0'];
@@ -162,6 +162,7 @@ export default async function (t) {
     await page.waitForSelector('.mk-page .mk-row[data-symbol="BTCUSDT"]');
     t.equal(await page.locator('.screen-side .mk-grid').count(), 0, 'only one asks');
     await run(page, 'markets.view', { tab: 'screener', market: 'stocks' });
+    await page.waitForSelector('.mk-page .mk-row[data-symbol^="US:"]'); // Escape before that calls it off
     await page.keyboard.press('Escape');
     await page.waitForSelector('.screen-side .mk-row[data-symbol^="US:"]');
   });
@@ -191,7 +192,7 @@ export default async function (t) {
     // Deleted, the alert says why it waits for nothing.
     await page.evaluate((id) => fetch(`/api/docs/screener/${id}`, { method: 'DELETE' }), doc.id);
   });
-  await page.context().close();
+  await leave(page);
 
   await t.step('on a phone, in Chinese, by long press', async () => {
     const zh = await t.open({ viewport: PHONE, touch: true, lang: 'zh-CN', theme: 'light' });

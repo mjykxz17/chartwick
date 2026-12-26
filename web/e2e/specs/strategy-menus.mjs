@@ -1,7 +1,7 @@
 import { chartChecks } from '../checks.mjs';
 import { home, plain } from '../checks-strategy.mjs';
 import { PHONE, ready } from '../lib.mjs';
-import { clickEvery, closeMenus, longPress, rightClick, spot } from '../menus.mjs';
+import { clickEvery, closeMenus, drawn, longPress, rightClick, spot } from '../menus.mjs';
 import { MACD, openTab, plainChart, report, steps } from './strategy.mjs';
 
 export const serverArgs = ['-tick', '0'];
@@ -53,9 +53,11 @@ export default async function (t) {
   const all = steps(t);
   const on = (selector, id) => async () => {
     if (id && (await page.evaluate(tab)) !== id) { await openTab(page, id); await report(page); }
+    // What a run or a tab has just brought is drawn in the next frame, with rows of its own.
+    await drawn(page);
     // Scrolling closes a menu, also when its event comes just after the click: first there, then the click.
     await page.locator(selector).first().scrollIntoViewIfNeeded();
-    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    await drawn(page);
     await page.locator(selector).first().click({ button: 'right' });
     await page.waitForSelector('.menu-pop');
   };
@@ -77,6 +79,31 @@ export default async function (t) {
     t.equal(await page.locator('.menu-pop').count(), 2, 'open menu levels');
     await closeMenus(page);
     await page.waitForFunction(() => !document.querySelector('.menu-pop'));
+  });
+  await all.step('closed while a report is on its way, the tester has it when it is opened again', async () => {
+    const path = '**/api/strategy/report';
+    let asked;
+    const first = new Promise((ok) => (asked = ok));
+    await page.route(path, async (r) => { asked(); await new Promise((ok) => setTimeout(ok, 700)); await r.continue().catch(() => undefined); });
+    await page.evaluate(() => { const c = window.__chartwick.chart(); window.__chartwick.commands.run('strategy.open', { chart: c, ids: [c.plugin('indicators').list()[1].key] }); });
+    await first;
+    for (let i = 0; i < 2; i++) await page.evaluate(() => window.__chartwick.panels.toggle('tester'));
+    await report(page);
+    t.ok(/^Supertrend/.test(await page.locator('.st-name span').first().textContent()), 'the other strategy');
+    // The same with a higher commission: not the numbers of before.
+    const profit = () => page.locator('[data-tile="netProfit"] dd').innerText();
+    await openTab(page, 'overview');
+    const before = await profit();
+    const next = page.waitForRequest((r) => r.url().endsWith('/api/strategy/report') && r.postDataJSON().strategy?.commissionValue === 0.5);
+    await page.evaluate(() => { const m = window.__chartwick.chart().plugin('indicators'); m.apply(m.list().map((i, n) => (n === 1 ? { ...i, strategy: { commissionValue: 0.5 } } : i))); });
+    await next;
+    for (let i = 0; i < 2; i++) await page.evaluate(() => window.__chartwick.panels.toggle('tester'));
+    await report(page);
+    await page.waitForTimeout(1500);
+    t.ok((await profit()) !== before, `still ${before} with a higher commission`);
+    await page.evaluate(() => { const m = window.__chartwick.chart().plugin('indicators'); m.apply(m.list().map(({ strategy: _, ...i }) => i)); });
+    await page.unroute(path);
+    await home(page);
   });
   await every('strategy', on('.st-name'));
   await every('panel.tab', on('.panel-btn[data-panel-button="tester"]:visible'));
@@ -105,6 +132,7 @@ export default async function (t) {
       await phone.waitForFunction(() => !document.querySelector('.menu-sheet'));
     };
     const middle = async (selector) => {
+      await drawn(phone);
       const b = await phone.locator(selector).first().boundingBox();
       return { x: b.x + Math.min(b.width / 2, 120), y: b.y + b.height / 2 };
     };

@@ -39,7 +39,13 @@ type cache[T any] struct {
 
 	mu   sync.Mutex
 	m    map[string]record[T]
-	busy map[string]chan struct{}
+	busy map[string]*question[T]
+}
+
+// question is one that the source has not answered yet; rec is there once done is closed.
+type question[T any] struct {
+	done chan struct{}
+	rec  record[T]
 }
 
 func newCache[T any](name, dir string, most int, now func() time.Time, a ages) (*cache[T], error) {
@@ -48,7 +54,7 @@ func newCache[T any](name, dir string, most int, now func() time.Time, a ages) (
 			return nil, err
 		}
 	}
-	return &cache[T]{name: name, dir: dir, most: most, files: maxFiles, now: now, ages: a, m: map[string]record[T]{}, busy: map[string]chan struct{}{}}, nil
+	return &cache[T]{name: name, dir: dir, most: most, files: maxFiles, now: now, ages: a, m: map[string]record[T]{}, busy: map[string]*question[T]{}}, nil
 }
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9-]`)
@@ -75,18 +81,19 @@ func (c *cache[T]) want(ctx context.Context, key string, fresh bool, ask func(co
 		c.mu.Unlock()
 		return rec.Reply
 	}
-	done := c.busy[key]
-	if done == nil {
-		done = make(chan struct{})
-		c.busy[key] = done
-		go c.refresh(key, rec, done, ask)
+	q := c.busy[key]
+	if q == nil {
+		q = &question[T]{done: make(chan struct{})}
+		c.busy[key] = q
+		go c.refresh(key, rec, q, ask)
 	}
 	c.mu.Unlock()
 	if ok && rec.Data != nil && !fresh {
 		return rec.Reply
 	}
 	select {
-	case <-done:
+	case <-q.done:
+		return q.rec.Reply // c.m may have been emptied again for the answers to others
 	case <-ctx.Done():
 	}
 	c.mu.Lock()
@@ -97,7 +104,7 @@ func (c *cache[T]) want(ctx context.Context, key string, fresh bool, ask func(co
 	return Reply[T]{Symbol: key, Status: "unavailable"}
 }
 
-func (c *cache[T]) refresh(key string, old record[T], done chan struct{}, ask func(context.Context) (T, error)) {
+func (c *cache[T]) refresh(key string, old record[T], q *question[T], ask func(context.Context) (T, error)) {
 	ctx, cancel := context.WithTimeout(context.Background(), askFor)
 	defer cancel()
 	got, err := ask(ctx)
@@ -127,7 +134,8 @@ func (c *cache[T]) refresh(key string, old record[T], done chan struct{}, ask fu
 	c.put(key, rec)
 	delete(c.busy, key)
 	c.mu.Unlock()
-	close(done)
+	q.rec = rec
+	close(q.done)
 }
 
 func (c *cache[T]) put(key string, rec record[T]) {

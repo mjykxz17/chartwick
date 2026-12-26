@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -376,6 +377,26 @@ func TestWaitingForWhatIsNew(t *testing.T) {
 	now = now.Add(2 * time.Minute)
 	if r := c.want(context.Background(), "a", true, func(context.Context) (int, error) { return 0, errors.New("refused") }); r.Data == nil || *r.Data != 2 || r.AsOf != then.Unix() {
 		t.Errorf("%+v", r)
+	}
+}
+
+// More are asked for at once than are kept: each has its answer all the same.
+func TestManyAtOnce(t *testing.T) {
+	for range 50 {
+		c, err := newCache[int]("test", "", 10, time.Now, ages{whole: time.Minute, none: time.Minute})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all sync.WaitGroup
+		for n := range 40 {
+			all.Go(func() {
+				r := c.get(context.Background(), fmt.Sprint(n), func(context.Context) (int, error) { return n, nil })
+				if r.Data == nil || *r.Data != n {
+					t.Errorf("%d: %+v", n, r)
+				}
+			})
+		}
+		all.Wait()
 	}
 }
 

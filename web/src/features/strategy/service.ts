@@ -134,7 +134,12 @@ class Tester {
   show(on: boolean): void {
     this.shown = on;
     if (on) this.sync();
-    else if (this.range().id === 'chart') this.stop();
+    else if (this.range().id === 'chart') {
+      // What is broken off here has to be asked for again when the panel opens: a first report, or a newer one of the same test.
+      if (this.loading) this.asked = '';
+      else if (this.abort) this.askedRev = undefined;
+      this.stop();
+    }
   }
 
   openTab(id: string): void {
