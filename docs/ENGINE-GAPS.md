@@ -18,15 +18,10 @@ The other half of G-17, `request.financial`, is done: see below. G-12 (exchange 
 for crypto pairs only. Limits of the sources: open interest and the long/short ratios reach 30 days back; forced orders have no public history, so
 `_LIQ_*` holds what the server has seen since a script first asked for the symbol.
 
-### Not settled: the past of an expression behind an operand that is passed over
+### Settled: the past of an expression behind an operand that is passed over
 
-In version 6 `and` and `or` pass over their right side, `? :` over one of two in every version. What is `(-x)[1]` in `rare and (-x)[1] < 0`? Here: `-x` on the last bar on which the script came by
-(`counted.go`). It may be `-x` of the bar before: the manual can be read both ways. Its page on the execution model says that expressions outside of functions, structures and loops are global, worked
-out once on every bar, and that their history is of consecutive bars; the same page tells to move calls that look back "to the global scope – outside the operands of the `or`, `and`, or `?:`
-operators", and the guide to version 6 says that what is passed over is not evaluated. For calls of functions both agree with what we do; for a plain expression no page names the case.
-
-JasonleeQAQ reports (pull request 1) a published script that needs a value there. It does not settle it: that script asks `nz((-x)[1]) != 0`, which both readings
-fulfil. This does, on any chart in the original:
+In version 6 `and` and `or` pass over their right side. What is `(-x)[1]` in `rare and (-x)[1] < 0`: `-x` of the bar before, or of the last bar on which the script came by? The manual can be read
+both ways, so this was run in the original, on daily bars of the S&P 500 (JasonleeQAQ, pull request 1, 2026-12-24):
 
 ```
 //@version=6
@@ -37,7 +32,9 @@ plot(rare and (-x)[1] == -(x - 1) ? 1 : 0, "of the bar before", color.green)
 plot(rare and (-x)[1] == -(x - 5) ? 1 : 0, "of the last time", color.red)
 ```
 
-Green on every fifth bar: such expressions have to be worked out on every bar, at the beginning of their statement. Red: all is right as it is. Until somebody has looked, nothing is changed.
+Green was 1 on every fifth bar and red stayed 0: it is of the bar before. So an expression made only of names, constants and operators, in a statement outside of functions, structures and loops, is
+worked out on every bar at the beginning of its statement (`plain` in `compile.go`). The same is done behind `? :`, which that script does not show by itself. Calls of functions, and all that stands
+inside of blocks, go by the bars on which the script came by, as before (`counted.go`).
 
 ### Figures of a company's reports
 

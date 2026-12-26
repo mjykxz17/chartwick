@@ -314,6 +314,8 @@ func (c *compiler) libGlobal(name string) {
 	}
 	c.libDone[st] = true
 	defer c.atTop()()
+	defer func(was *[]instr) { c.ahead = was }(c.ahead)
+	c.ahead = nil // it runs before all statements
 	f, err := c.decl(st, c.glob(c.mod))
 	if err != nil {
 		c.report(err)

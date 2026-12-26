@@ -87,8 +87,8 @@ on, and do not run it for others.
   ([bank by bank](docs/THIRD-PARTY.md#figures-of-economies-and-yields-fetched-by-a-running-server)).
 - Option chains are there for bitcoin and ether only, and off until you turn them on. No level 2 of shares, no connection to a broker.
 - Names and events of some sources are Chinese also on the English page.
-- **Logos** of companies and funds are trademarks of their owners. None is in this repository. Your server fetches those of shares and funds for its own
-  cache, from DuckDuckGo's icon service and Wikimedia Commons; `CHARTWICK_LOGOS=false` turns that off, and letters are shown.
+- **Logos** of companies, funds and coins are trademarks of their owners. None is in this repository. Your server fetches those of shares, funds and coins for its own
+  cache, from DuckDuckGo's icon service, Wikimedia Commons, Bitget, Binance and MEXC; `CHARTWICK_LOGOS=false` turns that off, and letters are shown.
 - **Things of your own**, as pictures, Pine scripts and a first watchlist, go into a folder that the server reads at the start: [docs/EXTRAS.md](docs/EXTRAS.md).
 
 ## Based on OpenBar

@@ -363,7 +363,7 @@ from outside: never put them into a page as HTML.
 `GET /api/logo/{symbol}` (`/api/logo/US%3AAAPL`) → a PNG of 96 × 96, opaque, made to be cut to a circle: the logo of a listed company, or of the house that runs a fund
 
 - `ETag` and `private, max-age=604800`. 204 without a body where there is none: with `max-age=86400` when that is known, with `no-store` when it is still
-  being fetched after 8 seconds or a source rests, so ask another time. Everything but shares and funds is 204 at once. A malformed symbol is 400.
+  being fetched after 8 seconds or a source rests, so ask another time. Everything but shares, funds and coins is 204 at once. A malformed symbol is 400.
 - A picture of the folder of extras (docs/EXTRAS.md) goes before all others and is there for any symbol, and for a coin by its short name (`/api/logo/BTC`). It may be an SVG: that is
   sent with a policy under which nothing in it runs or loads, and only as an image; a request whose `Sec-Fetch-Dest` is something else gets 403.
 - Where they come from and how to turn them off: docs/THIRD-PARTY.md.

@@ -170,8 +170,8 @@ describe('logo of a symbol', () => {
     other.set('US:MSFT', 'MSFT');
     for (const l of [coin, share, other]) see(l.el);
     rest();
-    expect([img(coin), img(share)?.getAttribute('src')]).toEqual([null, '/api/logo/US%3AAAPL']);
-    img(share)?.dispatchEvent(new Event('load'));
+    expect([coin, share].map((l) => img(l)?.getAttribute('src'))).toEqual(['/api/logo/BTCUSDT', '/api/logo/US%3AAAPL']);
+    for (const l of [coin, share]) img(l)?.dispatchEvent(new Event('load'));
     answer(new Response(JSON.stringify({ pictures: { BTC: 'b1', 'US:AAPL': 'a1' } }), { headers: { 'content-type': 'application/json' } }));
     await vi.waitFor(() => expect(painted(share)).toBe(false));
     for (const l of [coin, share, other]) see(l.el);

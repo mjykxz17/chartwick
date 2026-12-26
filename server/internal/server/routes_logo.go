@@ -35,9 +35,9 @@ func (s *Server) logo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a := s.deps.Pictures.Logo(symbol)
-	// Indices, futures, currencies and coins are drawn by the page itself.
+	// Indices, futures and currencies are drawn by the page itself.
 	if a.State == logos.Found {
-	} else if info, err := provider.StaticInfo(symbol); err == nil && info.Kind == "stock" && s.deps.Logos != nil {
+	} else if info, err := provider.StaticInfo(symbol); err == nil && (info.Kind == "stock" || info.Kind == "crypto") && s.deps.Logos != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), logoWait)
 		defer cancel()
 		a = s.deps.Logos.Logo(ctx, symbol)

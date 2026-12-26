@@ -77,11 +77,13 @@ Both are off until they are turned on, none is in this repository, and none is w
 ## Logos, fetched by a running server
 
 Names and logos are trademarks of their owners. None of a company, a fund or a coin is in this repository, but for the badges and flags named above.
-The server fetches those of shares and funds for its own cache, one at a time with a pause, and rests after a refusal;
+The server fetches those of shares, funds and coins for its own cache, one at a time with a pause, and rests after a refusal;
 `-logos=false` or `CHARTWICK_LOGOS=false` turns it off.
 
 - **DuckDuckGo's icon service**, `https://icons.duckduckgo.com/ip3/<website>.ico`: the icon a company's own website has. Its robots.txt does not
   disallow `/ip3/`; its [terms](https://duckduckgo.com/terms) say nothing about automated access to icons (read on 2026-12-23).
 - **Wikimedia Commons**: only files in the public domain or under CC0, which stands beside the file in `marks.txt` and `known.go`, within the
   [rate limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits) for a client that names nobody to turn to.
+- **Bitget, Binance, MEXC**: the pictures of coins, from the exchange a pair is on where it can be read, else from Binance or MEXC; MEXC's also for shares and
+  funds that have none otherwise. Bitget's are named in the page of a pair. The lists are read once a week, a picture when it is looked at.
 - **static.alibabagroup.com**: two addresses that the company's own page names as its picture and its icon.

@@ -42,7 +42,13 @@ describe('a scale that is set by hand', () => {
         applyOptions: vi.fn(),
         panes: () => [{ getSeries: () => [one] }],
         timeScale: () => ({ options: () => ({ barSpacing: 6 }), width: () => 0 }),
-        priceScale: () => ({ applyOptions: (o: object) => Object.assign(now.options, o), options: () => now.options, getVisibleRange: () => now.range, width: () => 0 }),
+        priceScale: () => ({
+          applyOptions: (o: { mode?: number }) => {
+            Object.assign(now.options, o);
+            // Told a mode, the library works the prices out anew, also those that were dragged to.
+            if (o.mode !== undefined && now.values > 0) now.range = { from: now.values, to: now.values + 1 };
+          },
+          options: () => now.options, getVisibleRange: () => now.range, width: () => 0 }),
       },
     };
     const scales = new ScaleControl(c as unknown as ChartController, { scale } as ChartCellState);
@@ -92,6 +98,21 @@ describe('a scale that is set by hand', () => {
     x.tell('bars');
     x.draw();
     expect(state(x)).toEqual([false, false, 9000]);
+  });
+
+  it('keeps the prices it was dragged to when something is added to the chart', () => {
+    const x = chart(undefined);
+    x.now.values = 100;
+    x.tell('bars');
+    x.draw();
+    x.now.options.autoScale = false;
+    x.now.range = { from: 70, to: 90 };
+    x.scales.readBack();
+    x.scales.apply();
+    x.draw();
+    expect(state(x)).toEqual([false, false, 70]);
+    x.scales.set('main', { mode: 'log' });
+    expect(x.now.options).toMatchObject({ mode: 1, autoScale: false });
   });
 
   it('and an automatic one stays automatic', () => {

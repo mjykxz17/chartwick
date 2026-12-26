@@ -26,7 +26,7 @@ const (
 	// looked for again. tables is of known.go and marks.txt: with a new one the
 	// pictures stay, but where to look for them is read anew.
 	edition = 2
-	tables  = 2
+	tables  = 3
 
 	foundAge  = 180 * 24 * time.Hour
 	noneAge   = 30 * 24 * time.Hour
@@ -71,6 +71,8 @@ type Service struct {
 	mu   sync.Mutex
 	jobs map[string]chan struct{} // by symbol, closed at the end
 	kept index
+
+	coins coinBook
 }
 
 type index struct {
@@ -107,7 +109,7 @@ var (
 )
 
 func client() *http.Client {
-	hosts := append([]string{iconsHost, filesHost, uploadHost, thumbHost}, sites...)
+	hosts := append([]string{iconsHost, filesHost, uploadHost, thumbHost, bitgetPages, bitgetFiles}, sites...)
 	return &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 4 || !slices.Contains(hosts, req.URL.Scheme+"://"+req.URL.Host) {
 			return errors.New("redirect to another host")
@@ -131,6 +133,9 @@ func Open(c Config) (*Service, error) {
 		}
 		for _, site := range sites {
 			c.hosts[site] = fetch.New(site, time.Second, time.Hour)
+		}
+		for name, h := range coinHosts() {
+			c.hosts[name] = h
 		}
 		c.hosts[iconsHost].Patience = 5
 		for _, h := range c.hosts {
@@ -266,8 +271,9 @@ func (s *Service) start(symbol string) <-chan struct{} {
 	return done
 }
 
-// find goes through the steps of a symbol up to the first that has a picture.
-func (s *Service) find(ctx context.Context, symbol string) ([]string, error) {
+// findListed goes through the steps of a share or a fund up to the first that
+// has a picture.
+func (s *Service) findListed(ctx context.Context, symbol string) ([]string, error) {
 	code, us := strings.CutPrefix(symbol, "US:")
 	name, fund := "", false
 	p := planOf(symbol)
