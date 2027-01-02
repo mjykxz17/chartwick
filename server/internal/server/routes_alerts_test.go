@@ -90,6 +90,13 @@ func TestAlertRoutes(t *testing.T) {
 	if code := call("GET", "/api/alerts/log.csv", "", &msg); code != 200 || !strings.HasPrefix(msg, "time,alert_id,") {
 		t.Errorf("csv = %d %q", code, msg)
 	}
+	var report alerts.Outcomes
+	if code := call("GET", "/api/alerts/report", "", &report); code != 200 || report.Working || report.At == 0 || report.Rows == nil || len(report.Rows) != 0 {
+		t.Errorf("report = %d %+v", code, report)
+	}
+	if code := call("GET", "/api/alerts/report/"+a.ID+"?since=1", "", &msg); code != 404 {
+		t.Errorf("report of one that never fired = %d %s", code, msg)
+	}
 	var res alerts.BulkResult
 	if code := call("POST", "/api/alerts/bulk", `{"action":"delete","filter":{}}`, &res); code != 200 || res.Done != 2 {
 		t.Errorf("bulk = %d %+v", code, res)

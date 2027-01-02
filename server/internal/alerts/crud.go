@@ -300,6 +300,7 @@ func (m *Manager) modify(id string, input func(*Alert) (UpsertInput, error)) (Al
 	if a.Symbol == existing.Symbol && reflect.DeepEqual(withoutMods(a.Conditions), withoutMods(existing.Conditions)) {
 		a.PricedAt = existing.pricedAt()
 	}
+	a.follows(&existing)
 	switch {
 	case a.Enabled && (!existing.Enabled || !same):
 		if err := m.hasRoom(&a); err != nil {

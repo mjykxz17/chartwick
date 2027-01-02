@@ -56,7 +56,7 @@ func TestReference(t *testing.T) {
 			marks = append(marks, Mark{m[0].(string), m[1].(string), int64(m[2].(float64)), m[3].(float64)})
 		}
 		for _, want := range c.Cards {
-			got := Score(series, marks, want.Days, c.Now)
+			got := Score(series, marks, Span{want.Days, want.Days}, c.Now)
 			near := func(what string, a, b float64) {
 				t.Helper()
 				off := math.Abs(a - b)

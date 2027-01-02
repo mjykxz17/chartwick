@@ -53,7 +53,7 @@ func TestChanceDoesNotStandOut(t *testing.T) {
 						k := when.from + rng.IntN(when.to-when.from+1)
 						marks = append(marks, Mark{ID: fmt.Sprint(i), Symbol: "A", At: s.Days[i].Start + int64(k)*3000, Price: path[i][k]})
 					}
-					c := Score(map[string]Series{"A": s}, marks, days, math.MaxInt64)
+					c := Score(map[string]Series{"A": s}, marks, Span{days, days}, math.MaxInt64)
 					if c.Moments != len(marks) {
 						t.Fatalf("%d of %d marks count", c.Moments, len(marks))
 					}
@@ -85,7 +85,7 @@ func TestMarksBeforeMovesStandOut(t *testing.T) {
 	for i := 330; i < 880; i += 30 {
 		marks = append(marks, Mark{Symbol: "A", At: s.Days[i].End, Price: s.Days[i].Close})
 	}
-	if c := Score(map[string]Series{"A": s}, marks, 5, math.MaxInt64); c.Verdict != StandsOut || c.Typical < 1.5*c.UsualSize {
+	if c := Score(map[string]Series{"A": s}, marks, Span{5, 5}, math.MaxInt64); c.Verdict != StandsOut || c.Typical < 1.5*c.UsualSize {
 		t.Errorf("%s with rank %.2f over %.2f, typical %.3f, usual %.3f", c.Verdict, c.Rank, c.Bar, c.Typical, c.UsualSize)
 	}
 }
@@ -94,11 +94,11 @@ func TestMarksBeforeMovesStandOut(t *testing.T) {
 func TestNothingOfLaterIsUsed(t *testing.T) {
 	s, _ := walk(rand.New(rand.NewPCG(5, 6)), 400, steady)
 	m := []Mark{{Symbol: "A", At: s.Days[300].End, Price: s.Days[300].Close}}
-	before := Score(map[string]Series{"A": s}, m, 5, math.MaxInt64)
+	before := Score(map[string]Series{"A": s}, m, Span{5, 5}, math.MaxInt64)
 	for i := 306; i < 400; i++ {
 		s.Days[i].Close, s.Days[i].High = s.Days[i].Close*3, s.Days[i].High*3
 	}
-	if after := Score(map[string]Series{"A": s}, m, 5, math.MaxInt64); after.Results[0] != before.Results[0] || after.UsualSize != before.UsualSize {
+	if after := Score(map[string]Series{"A": s}, m, Span{5, 5}, math.MaxInt64); after.Results[0] != before.Results[0] || after.UsualSize != before.UsualSize {
 		t.Errorf("%+v became %+v", before, after)
 	}
 }
@@ -112,7 +112,7 @@ func TestAListOnOneDayIsOneMoment(t *testing.T) {
 		series[sym] = s
 		marks = append(marks, Mark{Symbol: sym, At: s.Days[300].End, Price: s.Days[300].Close})
 	}
-	if c := Score(series, marks, 5, math.MaxInt64); c.Scored != 30 || c.Moments != 1 || c.Verdict != TooEarly {
+	if c := Score(series, marks, Span{5, 5}, math.MaxInt64); c.Scored != 30 || c.Moments != 1 || c.Verdict != TooEarly {
 		t.Errorf("%d scored, %d moments, %s", c.Scored, c.Moments, c.Verdict)
 	}
 }
@@ -140,12 +140,24 @@ func TestMarksThatCannotBeScored(t *testing.T) {
 		"symbol not known":  {Series{}, Mark{At: d.End, Price: d.Close}, 5, math.MaxInt64, NoDays},
 		"no length of time": {s, Mark{At: d.End, Price: d.Close}, 0, math.MaxInt64, NoDays},
 	} {
-		c := Score(map[string]Series{"": x.series}, []Mark{x.mark}, x.days, x.now)
+		c := Score(map[string]Series{"": x.series}, []Mark{x.mark}, Span{x.days, x.days}, x.now)
 		if got := c.Results[0].Status; got != x.want {
 			t.Errorf("%s: %s, not %s", name, got, x.want)
 		}
 	}
-	if c := Score(nil, nil, 5, 0); c.Verdict != TooEarly || c.Scored != 0 {
+	if c := Score(nil, nil, Span{5, 5}, 0); c.Verdict != TooEarly || c.Scored != 0 {
 		t.Errorf("of nothing: %+v", c)
+	}
+}
+
+// A week is five days of a market that closes and seven of one that does not.
+func TestSpanOfTwoMarkets(t *testing.T) {
+	s, _ := walk(rand.New(rand.NewPCG(3, 9)), 200, steady)
+	coin := s
+	coin.Daily = true
+	marks := []Mark{{Symbol: "A", At: s.Days[100].End, Price: s.Days[100].Close}, {Symbol: "B", At: s.Days[100].End, Price: s.Days[100].Close}}
+	c := Score(map[string]Series{"A": s, "B": coin}, marks, Span{Open: 5, Daily: 7}, math.MaxInt64)
+	if a, b := c.Results[0], c.Results[1]; a.Until != s.Days[105].End || b.Until != s.Days[107].End || c.Scored != 2 || c.Moments != 1 {
+		t.Errorf("%+v", c)
 	}
 }

@@ -197,7 +197,9 @@ func (a *Alert) pricedAt() int64 {
 }
 
 // touch notes a change of a at now that leaves its conditions as they are.
-func (a *Alert) touch(now int64) { a.PricedAt, a.UpdatedAt = a.pricedAt(), now }
+func (a *Alert) touch(now int64) {
+	a.ChangedAt, a.PricedAt, a.UpdatedAt = a.version(), a.pricedAt(), now
+}
 
 // priced is whether what c compares with are prices.
 func (c *Condition) priced() bool {

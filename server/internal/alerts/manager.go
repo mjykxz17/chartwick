@@ -144,6 +144,10 @@ type Manager struct {
 
 	alerts     []*Alert
 	log        []LogEntry           // newest first
+	past       []past               // oldest first
+	maxPast    int                  // the constant, but in tests
+	pastRev    int                  // counts their changes
+	pastCut    int                  // and those that took some away
 	states     map[string]*runState // by stateKey
 	members    map[string][]string  // the symbols of each alert that is on
 	quotes     map[string][]*runner // by symbol
@@ -178,9 +182,11 @@ type Manager struct {
 
 	writeFile func(path string, data []byte) error // a test has it fail
 
-	dirtyAlerts, dirtyLog, dirtyStates, dirtyEvents, dirtyFigures bool
+	dirtyAlerts, dirtyLog, dirtyPast, dirtyStates, dirtyEvents, dirtyFigures bool
 
 	levels levelBook
+
+	report reporter
 
 	seriesMu sync.Mutex
 	seriesOf map[provider.Series]*seriesLock
@@ -238,6 +244,7 @@ func newManager(cfg Config) *Manager {
 		states: map[string]*runState{}, last: map[string]lastPrice{}, filling: map[string]*waiting{}, filled: map[string]time.Time{}, docRevs: map[string]int64{}, gaps: make(chan struct{}, gapsAtOnce), timing: map[string]bool{}, pricing: make(chan struct{}, pricesAtOnce), seriesOf: map[provider.Series]*seriesLock{},
 	}
 	m.writeFile = fsutil.WriteFileAtomic
+	m.maxPast = maxPast
 	m.gapPatience, m.gapAgain, m.gather.pause = gapPatience, gapAgain, gatherFor
 	if cfg.quiet {
 		m.figuresNow, m.lookNow, m.filling = nil, nil, nil
@@ -284,6 +291,7 @@ func (m *Manager) changed() {
 // Close stops the work in the background and writes everything to disk.
 func (m *Manager) Close() {
 	m.cancel()
+	m.report.close()
 	m.wg.Wait()
 	m.TellGathered()
 	if err := m.Flush(); err != nil {
@@ -312,7 +320,7 @@ func (m *Manager) Flush() error {
 	}
 	// The log goes after the alerts that say how often they fired, and before
 	// what others were told.
-	files = slices.Insert(files, min(1, len(files)), part(logName, &m.dirtyLog, func() ([]byte, error) { return encode(logFile{Version: fileVersion, Entries: m.log}) }))
+	files = slices.Insert(files, min(1, len(files)), part(logName, &m.dirtyLog, func() ([]byte, error) { return encode(logFile{Version: fileVersion, Entries: m.log}) }), part(pastName, &m.dirtyPast, m.encodePast))
 	states := part(stateName, &m.dirtyStates, func() ([]byte, error) {
 		return encode(stateFile{Version: fileVersion, States: m.states, Waiting: m.heldPrices()})
 	})

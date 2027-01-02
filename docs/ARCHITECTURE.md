@@ -794,7 +794,7 @@ Layouts, drawings, templates and preferences come from older and newer versions,
   Intervals the source lacks are grouped on the server from a smaller one.
 - **Symbol info** `GET /api/symbol?symbol=`: name, exchange, kind, currency, timezone, session hours, tick size, decimals, source, delay, hasVolume.
 - **What happened next** (`internal/outcome`): scores moments such as firings of an alert by the daily bars after them. It is handed the bars, the splits and the time, and imports nothing of
-  the server. Rules, formulas and the check in Python: [OUTCOMES.md](OUTCOMES.md).
+  the server. Rules, formulas and the check in Python: [OUTCOMES.md](OUTCOMES.md). `alerts/past.go` keeps a little of each firing for longer than the log does, `alerts/outcomes.go` fetches the days and works the report out, once at a time.
 - Outbound HTTP made on the user's behalf (webhooks) goes through one SSRF-safe client. Market-data clients keep a per-host rate limit and cache.
 
 ## 5. Tests

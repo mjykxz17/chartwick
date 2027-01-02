@@ -31,6 +31,8 @@ type LogEntry struct {
 	// DueAt is the moment an alert on a time waited for: long before FiredAt
 	// if the server was off then.
 	DueAt int64 `json:"dueAt,omitempty"`
+	// Since is since when the alert waited for what it did, see Alert.version.
+	Since int64 `json:"since,omitempty"`
 	// Parts are the prices of a position that were crossed: entry, target, stop.
 	Parts []string `json:"parts,omitempty"`
 	URL   string   `json:"url,omitempty"` // where to read of an event
@@ -173,11 +175,16 @@ func (m *Manager) Log(limit int) []LogEntry {
 }
 
 // DeleteLog removes the entries with the given ids, or those q picks if ids is
-// nil, and returns how many.
+// nil, and returns how many. What the report knows of them goes too, of a query
+// also that of entries the log no longer has.
 func (m *Manager) DeleteLog(ids []string, q LogQuery) (int, error) {
 	gone := map[string]bool{}
 	for _, id := range ids {
 		gone[id] = true
+	}
+	var asked *LogQuery
+	if ids == nil {
+		asked = &q
 	}
 	if ids == nil && q.Text != "" { // of those there are now
 		ids = []string{}
@@ -191,6 +198,7 @@ func (m *Manager) DeleteLog(ids []string, q LogQuery) (int, error) {
 	for i := range m.log {
 		e := &m.log[i]
 		if ids == nil && q.match(e) || e.ID != "" && gone[e.ID] {
+			gone[e.ID] = true
 			continue
 		}
 		kept = append(kept, *e)
@@ -202,6 +210,11 @@ func (m *Manager) DeleteLog(ids []string, q LogQuery) (int, error) {
 		m.log = kept
 		if err = m.writeLog(); err != nil {
 			m.log = before
+		}
+	}
+	if err == nil {
+		if m.forgetPast(gone, asked); m.dirtyPast && m.writePast() == nil { // else with the next things to save
+			m.dirtyPast = false
 		}
 	}
 	m.mu.Unlock()

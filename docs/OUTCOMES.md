@@ -1,13 +1,15 @@
 # What happened next: how moments are scored
 
 What `server/internal/outcome` works out, and why. It is given moments, such as the firings of an alert, and the daily bars of their symbols, and says what the price did
-afterwards and whether that is more than usual. It knows nothing of alerts, so that other things can be scored by the same rules. Nothing uses it yet: the report on alerts
-that will is a step of its own.
+afterwards and whether that is more than usual. It knows nothing of alerts, so that other things can be scored by the same rules. The report on
+alerts uses it (`server/internal/alerts/outcomes.go`, `GET /api/alerts/report` in [API.md](API.md)).
 
 ## One moment
 
 - **The move** is the close so many days of the market later ÷ the price at the moment − 1. Day 0 is the day whose session had begun last: one during a session or
   after it belongs to that day, one before the opening to the day before.
+- **A day** lasts from the opening to the close of the regular hours, whatever time the source stamps its bar with; that of a future from 18:00 to 17:00 in New York, that of a coin from midnight to midnight UTC.
+  A week is five days of a market that closes and seven of one that is always open, a month 21 and 30.
 - **The price** is the one of then. It is turned into today's shares for each split whose day began after the moment. A price more than 1.3 times the high of its day, or less
   than the low ÷ 1.3, is not scored (`price`): it and the bars are probably not of the same shares. A smaller split that nobody knows of is not noticed.
 - **Usual moves** are those over as many days that began on the 250 days before and were over before day 0 began. Nothing later is used. With fewer than 60 of

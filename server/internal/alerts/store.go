@@ -110,7 +110,10 @@ func (m *Manager) load(cfg Config) error {
 	if err := m.loadEvents(); err != nil {
 		return err
 	}
-	return m.loadFigures()
+	if err := m.loadFigures(); err != nil {
+		return err
+	}
+	return m.loadPast()
 }
 
 func (m *Manager) loadAlerts(raw []byte) error {

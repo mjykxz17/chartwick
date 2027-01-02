@@ -67,6 +67,9 @@ func (m *Manager) fromSaved(s Saved, existing *Alert, later func(id string) bool
 		return Alert{}, err
 	}
 	a.ID, a.ArmedAt, a.Stopped = s.ID, now, ""
+	if existing != nil {
+		a.follows(existing)
+	}
 	if !a.Enabled && (stopped == StatusTriggered || stopped == StatusExpired) {
 		a.Stopped = stopped
 	}
