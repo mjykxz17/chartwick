@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,12 +17,20 @@ import (
 // what it can a second way and logs "FAIL …" where the two differ.
 
 // walks are bars of a minute around the clock for 40 days, by the symbol's name.
-type walks map[string][]market.Bar
+// A run asks for several at a time.
+type walks struct {
+	mu   sync.Mutex
+	bars map[string][]market.Bar
+}
 
-func (w walks) of(symbol string) []market.Bar {
+func newWalks() *walks { return &walks{bars: map[string][]market.Bar{}} }
+
+func (w *walks) of(symbol string) []market.Bar {
 	name := symbol[strings.LastIndexByte(symbol, ':')+1:]
-	if w[name] != nil {
-		return w[name]
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.bars[name] != nil {
+		return w.bars[name]
 	}
 	seed := 0.0
 	for _, r := range name {
@@ -37,11 +46,11 @@ func (w walks) of(symbol string) []market.Bar {
 		out[i] = market.Bar{T: start + int64(i)*60_000, O: p, C: c, H: max(p, c) + 0.02, L: min(p, c) - 0.03, V: 10 + math.Mod(x, 7)}
 		p = c
 	}
-	w[name] = out
+	w.bars[name] = out
 	return out
 }
 
-func (w walks) Bars(_ context.Context, symbol, tf string, from, to int64, _ BarOptions) ([]market.Bar, SymbolInfo, error) {
+func (w *walks) Bars(_ context.Context, symbol, tf string, from, to int64, _ BarOptions) ([]market.Bar, SymbolInfo, error) {
 	if strings.Contains(symbol, "NONE") {
 		return nil, SymbolInfo{}, ErrNoSymbol
 	}
@@ -54,7 +63,7 @@ func (w walks) Bars(_ context.Context, symbol, tf string, from, to int64, _ BarO
 	return out, SymbolInfo{Currency: "USD", Type: "crypto", Timezone: "Etc/UTC", Description: symbol}, nil
 }
 
-func (walks) Values(context.Context, ValueQuery) ([]Value, error) { return nil, ErrNoSource }
+func (*walks) Values(context.Context, ValueQuery) ([]Value, error) { return nil, ErrNoSource }
 
 // script reads one of testdata/scripts, with the functions that check.
 func script(t *testing.T, file string) *Script {
@@ -102,7 +111,7 @@ func TestScriptsOfEveryKind(t *testing.T) {
 	if len(files) < 20 {
 		t.Fatalf("%d scripts", len(files))
 	}
-	w := walks{}
+	w := newWalks()
 	bars := AggregateBars(w.of("AAA"), "60", Env{Loc: time.UTC, Period: "1", IntervalMs: 60_000})[:300]
 	for _, f := range files {
 		t.Run(filepath.Base(f), func(t *testing.T) {
@@ -129,7 +138,7 @@ func TestScriptsOfEveryKind(t *testing.T) {
 // of them from the bar before.
 func TestVaripThroughLiveTicks(t *testing.T) {
 	s := script(t, "07_varip.pine")
-	w := walks{}
+	w := newWalks()
 	bars := AggregateBars(w.of("AAA"), "60", Env{Loc: time.UTC, Period: "1", IntervalMs: 60_000})[:50]
 	env := scriptEnv()
 	env.LastClosed = false
