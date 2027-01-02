@@ -1,3 +1,4 @@
+import { zoneOffset } from '../../core/time';
 import { getBars, getSymbolInfo } from '../../net/api';
 import type { SymbolInfo } from '../../net/types';
 import { askBills } from './bills';
@@ -70,8 +71,11 @@ export function volHint(b: Basis, days: number): VolHint | null {
   return past === null ? null : { value: past * 100, from: 'past', day: b.day, days: Math.min(span, b.closes.length - 1) };
 }
 
-/** Coins end at 08:00 UTC, all else when New York closes; an hour more or less is nothing to these figures. */
-export const endOf = (b: Basis, expiry: string): number => Date.parse(`${expiry}T${b.coin ? '08' : '21'}:00:00Z`);
+/** Coins end at 08:00 UTC, all else when New York closes: 21:00 UTC in winter, 20:00 in summer. */
+export function endOf(b: Basis, expiry: string): number {
+  const at = Date.parse(`${expiry}T${b.coin ? '08' : '16'}:00:00Z`);
+  return b.coin ? at : at - zoneOffset('America/New_York', at / 1000) * 1000;
+}
 
 export function worldOf(b: Basis, d: Draft, now: number): World {
   const ends = d.legs.filter((l) => l.kind !== 'asset').map((l) => endOf(b, l.expiry));

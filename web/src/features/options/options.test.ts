@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SymbolInfo } from '../../net/types';
-import { follows500, fridayNear, priced, volHint, worldOf, type Basis } from './basis';
+import { endOf, follows500, fridayNear, priced, volHint, worldOf, type Basis } from './basis';
 import { coinOf } from './coins';
 import { atMoney, greeksHere, ivAt, nameOf, nearMoney, totals, type Expiry, type Quote } from './data';
 import { position, premiumText } from './model';
@@ -43,6 +43,15 @@ describe('suggested premiums', () => {
   const basis = (over: Partial<Basis> = {}): Basis => ({ symbol: 'US:SPY', info: { symbol: 'US:SPY' } as SymbolInfo, coin: null, closes: Array.from({ length: 260 }, (_, i) => 100 * Math.exp(i % 2 ? 0.01 : 0)), day: '2026-12-22', vix: null, rate: { value: 4, day: '2026-12-22' }, ...over });
   const now = Date.UTC(2026, 11, 23);
 
+  it('end when New York closes, in winter and in summer', () => {
+    const end = (day: string, over?: Partial<Basis>): string => new Date(endOf(basis(over), day)).toISOString();
+    expect(end('2027-01-15')).toBe('2027-01-15T21:00:00.000Z');
+    expect(end('2027-03-12')).toBe('2027-03-12T21:00:00.000Z');
+    expect(end('2027-03-15')).toBe('2027-03-15T20:00:00.000Z');
+    expect(end('2027-11-05')).toBe('2027-11-05T20:00:00.000Z');
+    expect(end('2027-11-08')).toBe('2027-11-08T21:00:00.000Z');
+    expect(end('2027-07-30', { coin: 'BTC' })).toBe('2027-07-30T08:00:00.000Z');
+  });
   it('come from the VIX for the S&P 500 only, else from its own past', () => {
     for (const s of ['TVC:SPX', 'US:SPY', 'SPY', 'CME_MINI:ES1!']) expect(follows500(s)).toBe(true);
     for (const s of ['US:QQQ', 'US:SPYG', 'US:ES', 'TVC:NDX']) expect(follows500(s)).toBe(false);
