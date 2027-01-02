@@ -793,6 +793,8 @@ Layouts, drawings, templates and preferences come from older and newer versions,
 - **Bars**: any interval `market.ParseInterval` accepts (canonical names: `5s 1m 45m 2h 1D 3D 1W 1M 3M`), `before`, `from`, `to`, `limit`, `session`.
   Intervals the source lacks are grouped on the server from a smaller one.
 - **Symbol info** `GET /api/symbol?symbol=`: name, exchange, kind, currency, timezone, session hours, tick size, decimals, source, delay, hasVolume.
+- **What happened next** (`internal/outcome`): scores moments such as firings of an alert by the daily bars after them. It is handed the bars, the splits and the time, and imports nothing of
+  the server. Rules, formulas and the check in Python: [OUTCOMES.md](OUTCOMES.md).
 - Outbound HTTP made on the user's behalf (webhooks) goes through one SSRF-safe client. Market-data clients keep a per-host rate limit and cache.
 
 ## 5. Tests
