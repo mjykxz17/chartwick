@@ -4,7 +4,12 @@ The newest version is at the top. Dates are year-month-day.
 
 ## Not released yet
 
-Repairs that others found, each taken from a pull request in whole or in part.
+A report card for your alerts, and repairs that others found, each taken from a pull request in whole or in part.
+
+### Added
+
+- Alerts: a third tab, "Report card". It shows for each alert what the price did in the day, week and month after it fired, and compares that with what the same symbol does anyway: an alert stands out, is no different so far, or has fired too seldom to say. A click opens every firing as a dot and in a table. It begins with what the log still has;
+  from now on 10,000 firings are kept for it in `data/alerts_past.json`. What you delete from the log is gone there too ([details](docs/OUTCOMES.md)).
 
 ### Repaired
 

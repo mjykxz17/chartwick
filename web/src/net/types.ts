@@ -446,6 +446,68 @@ export interface AlertLogEntry {
   problem?: { code: string; message: string; zh?: string };
 }
 
+export type AlertReportSpan = 'day' | 'week' | 'month';
+
+/** What prices did after the firings of an alert, for one length of time: docs/OUTCOMES.md. 0.05 is 5 %. */
+export interface AlertReportCard {
+  scored: number;
+  pending: number;
+  overlap: number;
+  noDays: number;
+  price: number;
+  /** How many results are independent */
+  groups: number;
+  verdict: 'stands_out' | 'no_different' | 'too_early';
+  rank: number;
+  /** What `rank` has to exceed to stand out */
+  bar: number;
+  up: number;
+  typical: number;
+  usualUp: number;
+  usualSize: number;
+  usualLow: number;
+  usualHigh: number;
+}
+
+export interface AlertReportOne {
+  id: string;
+  symbol: string;
+  at: number;
+  /** In the shares of then */
+  price: number;
+  status: 'scored' | 'pending' | 'overlap' | 'no_days' | 'price';
+  until?: number;
+  move?: number;
+  rank?: number;
+}
+
+/** An alert for as long as it waited for the same thing */
+export interface AlertReportRow {
+  alertId: string;
+  since: number;
+  state: 'current' | 'changed' | 'deleted';
+  name?: string;
+  type: AlertType;
+  tf?: string;
+  symbols: string[];
+  moments: number;
+  first: number;
+  last: number;
+  spans: Record<AlertReportSpan, AlertReportCard>;
+  /** Only where one row was asked for; the newest first */
+  results?: Record<AlertReportSpan, AlertReportOne[]>;
+}
+
+export interface AlertReport {
+  /** It is being worked out: the rows are of before, or there are none yet */
+  working: boolean;
+  done: number;
+  of: number;
+  at: number;
+  missing: string[];
+  rows: AlertReportRow[];
+}
+
 export type AlertBulkAction = 'pause' | 'resume' | 'restart' | 'delete' | 'push' | 'no_push' | 'email' | 'no_email' | 'loud' | 'no_loud';
 
 export interface AlertLogQuery {

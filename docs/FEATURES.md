@@ -25,6 +25,7 @@ The [README](../README.md) shows it in pictures; this is the longer list. Where 
 - The server judges them, also while the page is closed: on prices, drawings, indicators and scripts, fills of a strategy, moves of so many percent, figures and reports of companies,
   filings, news, and what enters or leaves a saved screen.
 - They reach you in the page, by push message, by e-mail through a mail server of yours, and by webhook. There are quiet times.
+- A report card tells for each alert what the price did in the day, week and month after it fired, and whether that is more than it does anyway. [What is measured](OUTCOMES.md).
 - Push messages and mail were tested with stand-ins, not through real services.
 
 ## Portfolios and paper trading
