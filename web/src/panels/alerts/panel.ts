@@ -10,10 +10,12 @@ import './alerts.css';
 import { createListTab, type PanelTab } from './list-tab';
 import { createLogTab } from './log-tab';
 import { quietBar } from './quiet-bar';
+import { createReportTab } from './report-tab';
+import './report-messages';
 import './silent-messages';
 import { alerts } from './service';
 
-type TabId = 'list' | 'log';
+type TabId = 'list' | 'log' | 'report';
 
 export function createAlertsPanel(host: HTMLElement): PanelInstance {
   let tab: TabId = alerts.wantLog ? 'log' : 'list';
@@ -24,6 +26,7 @@ export function createAlertsPanel(host: HTMLElement): PanelInstance {
   const titles = (): Array<{ id: TabId; title: string }> => [
     { id: 'list', title: t('alert.tab.list', { on: alerts.list.filter((a) => a.enabled).length, n: alerts.list.length }) },
     { id: 'log', title: alerts.unread > 0 ? t('alert.tab.logNew', { n: alerts.unread }) : t('alert.tab.log') },
+    { id: 'report', title: t('alert.tab.report') },
   ];
   const search = h('input', { type: 'search', class: 'field alert-search', placeholder: t('alert.search'), 'aria-label': t('alert.search'), spellcheck: false });
   search.addEventListener('input', () => current?.search(search.value.trim()));
@@ -32,7 +35,7 @@ export function createAlertsPanel(host: HTMLElement): PanelInstance {
     current?.destroy();
     tab = id;
     search.value = '';
-    current = id === 'list' ? createListTab() : createLogTab();
+    current = id === 'list' ? createListTab() : id === 'log' ? createLogTab() : createReportTab();
     place.replaceChildren(current.el);
   };
   const tabs = createTabs({ items: titles(), active: tab, onSelect: (id) => show(id as TabId) });

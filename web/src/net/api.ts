@@ -8,6 +8,7 @@ import type {
   AlertLogQuery,
   AlertQuiet,
   AlertQuietNow,
+  AlertReport,
   AlertUpsertInput,
   CompileReport,
   PineReference,
@@ -106,5 +107,8 @@ export async function getAlertsLog(q: AlertLogQuery = {}): Promise<{ entries: Al
   return { entries: r.entries ?? [], total: r.total };
 }
 export const alertsLogCsv = (q: AlertLogQuery = {}): string => `/api/alerts/log.csv${query(q)}`;
+export const getAlertReport = (): Promise<AlertReport> => request('/api/alerts/report');
+/** One row with each firing; 404 where there is none any more */
+export const getAlertReportOf = (id: string, since: number): Promise<AlertReport> => request(`/api/alerts/report/${enc(id)}${query({ since })}`);
 export const clearAlertsLog = (): Promise<unknown> => request('/api/alerts/log', { method: 'DELETE' });
 export const deleteAlertLog = (id: string): Promise<unknown> => request(`/api/alerts/log/${enc(id)}`, { method: 'DELETE' });

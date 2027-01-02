@@ -1048,7 +1048,7 @@ that name). One that does not compile is saved all the same. Its `id` works in `
 | `GET /api/alerts/log.csv` | the same, all of it, as a file |
 | `GET /api/alerts/report` | what prices did after each alert, see [the report](#the-report-on-alerts) |
 | `GET /api/alerts/report/{id}?since=` | the same with the row of one alert alone and each of its firings; 404 if there is none |
-| `DELETE /api/alerts/log` | `{"ok":true,"deleted":n}`; takes the same parameters, without any it empties the log. The report forgets what is deleted, also what the parameters pick of firings the log no longer has |
+| `DELETE /api/alerts/log` | `{"ok":true,"deleted":n}`; takes the same parameters, without any it empties the log. The report forgets what is deleted, also what the parameters pick of firings the log no longer has; `q` and `webhook` pick none of those |
 | `DELETE /api/alerts/log/{id}` | one entry |
 
 ```json

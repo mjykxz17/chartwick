@@ -197,6 +197,12 @@ function listMenu(x: MenuContext): MenuSection[] {
       { id: 'settings', order: 100, items: [cmd('alert.settings')] },
     ];
   }
+  if (tab === 'report') {
+    return [
+      { id: 'remove', order: 90, items: [cmd('alert.log.clear', undefined, { danger: true })] },
+      { id: 'settings', order: 100, items: [cmd('alert.settings')] },
+    ];
+  }
   const sorts = SORTS.flatMap((by): Array<ContextEntry | 'separator'> => {
     const key = t(`alert.sort.${by}`);
     return [cmd('alert.sort', { by }, { label: 'alert.sort.up', vars: { key } }), cmd('alert.sort', { by, desc: true }, { label: 'alert.sort.down', vars: { key } })];
