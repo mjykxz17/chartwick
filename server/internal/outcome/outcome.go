@@ -52,6 +52,19 @@ type Split struct {
 type Series struct {
 	Days   []Day
 	Splits []Split
+	// Daily is whether its market is open every day, as those of coins are.
+	Daily bool
+}
+
+// Span is a length of time, in days of a market: a week is five of one that
+// closes and seven of one that does not.
+type Span struct{ Open, Daily int }
+
+func (s Span) of(x Series) int {
+	if x.Daily {
+		return s.Daily
+	}
+	return s.Open
 }
 
 // Mark is a moment, with the price as it was then, in the shares of then.
@@ -112,8 +125,8 @@ type Card struct {
 	UsualLow, UsualHigh float64 // half of them lie between these
 }
 
-// Score measures marks over so many days. What is not over at now is pending.
-func Score(series map[string]Series, marks []Mark, days int, now int64) Card {
+// Score measures marks over span. What is not over at now is pending.
+func Score(series map[string]Series, marks []Mark, span Span, now int64) Card {
 	marks = slices.Clone(marks)
 	slices.SortStableFunc(marks, func(a, b Mark) int {
 		return cmp.Or(cmp.Compare(a.At, b.At), cmp.Compare(a.Symbol, b.Symbol), cmp.Compare(a.ID, b.ID))
@@ -131,7 +144,8 @@ func Score(series map[string]Series, marks []Mark, days int, now int64) Card {
 	var until int64
 	var sizes []float64
 	for _, m := range marks {
-		r, u := clean[m.Symbol].measure(m, days, now, busy[m.Symbol])
+		x := clean[m.Symbol]
+		r, u := x.measure(m, span.of(x), now, busy[m.Symbol])
 		if r.Status == Scored {
 			busy[m.Symbol] = r.Until
 			if n > 0 && m.At >= until {

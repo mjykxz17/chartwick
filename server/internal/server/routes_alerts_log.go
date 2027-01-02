@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"time"
 
 	"chartwick/internal/alerts"
 )
@@ -13,6 +14,8 @@ func init() { register((*Server).routesAlertsLog) }
 func (s *Server) routesAlertsLog() {
 	s.handle("GET /api/alerts/log", s.withAlerts(s.handleAlertsLog))
 	s.handle("GET /api/alerts/log.csv", s.withAlerts(s.handleAlertsCSV))
+	s.handle("GET /api/alerts/report", s.withAlerts(s.handleAlertsReport))
+	s.handle("GET /api/alerts/report/{id}", s.withAlerts(s.handleAlertReport))
 	s.handle("DELETE /api/alerts/log", s.withAlerts(s.handleClearAlertsLog))
 	s.handle("DELETE /api/alerts/log/{id}", s.withAlerts(s.handleDeleteAlertsLogEntry))
 }
@@ -49,6 +52,23 @@ func (s *Server) handleAlertsCSV(w http.ResponseWriter, r *http.Request) {
 	if err := alerts.WriteCSV(w, entries); err != nil {
 		log.Printf("alerts csv: %v", err)
 	}
+}
+
+// reportWait is how long a request waits for a report that is being worked out;
+// then the page asks again.
+const reportWait = 2 * time.Second
+
+func (s *Server) handleAlertsReport(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, r, http.StatusOK, s.deps.Alerts.Outcomes(r.Context(), reportWait))
+}
+
+func (s *Server) handleAlertReport(w http.ResponseWriter, r *http.Request) {
+	out, err := s.deps.Alerts.OutcomesOf(r.Context(), reportWait, r.PathValue("id"), int64(intParam(r.URL.Query(), "since", 0, 1<<40)))
+	if err != nil {
+		writeAlertError(w, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, out)
 }
 
 func (s *Server) handleClearAlertsLog(w http.ResponseWriter, r *http.Request) {

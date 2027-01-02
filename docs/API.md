@@ -1046,7 +1046,9 @@ that name). One that does not compile is saved all the same. Its `id` works in `
 | `POST /api/alerts/email-test` | no body → the `email` of a log entry: an example is sent to the address in the server's settings, at most 5 an hour. 503 without a mail server |
 | `GET /api/alerts/log?limit=100&offset=0` | `{"entries":[event],"total":n}`, newest first, 2,000 are kept. Also `alertId`, `symbol`, `tf`, `type`, `q`, `from`, `to` (Unix seconds), `webhook` (`ok`, `failed`, `pending`). `q` has at most 10 words of 200 characters together, here and wherever alerts are looked for; 400 otherwise. An entry with `problem` (`{"code","message"}`) is no firing: the alert's script fails; written once, then at most once an hour |
 | `GET /api/alerts/log.csv` | the same, all of it, as a file |
-| `DELETE /api/alerts/log` | `{"ok":true,"deleted":n}`; takes the same parameters, without any it empties the log |
+| `GET /api/alerts/report` | what prices did after each alert, see [the report](#the-report-on-alerts) |
+| `GET /api/alerts/report/{id}?since=` | the same with the row of one alert alone and each of its firings; 404 if there is none |
+| `DELETE /api/alerts/log` | `{"ok":true,"deleted":n}`; takes the same parameters, without any it empties the log. The report forgets what is deleted, also what the parameters pick of firings the log no longer has |
 | `DELETE /api/alerts/log/{id}` | one entry |
 
 ```json
@@ -1057,7 +1059,7 @@ that name). One that does not compile is saved all the same. Its `id` works in `
  "notify":{"popup":true,"push":true,"sound":{"id":"bell","seconds":5},"webhook":{"url":"https://example.com/hook"}},"enabled":true}
 ```
 
-A reply adds `id`, `status`, `type`, `error?`, `hint?`, `symbolErrors?`, `createdAt`, `updatedAt`, `pricedAt?` (when its conditions were last changed, where that was before `updatedAt`), `armedAt`, `lastTriggeredAt?`, `triggerCount?`, `now?`.
+A reply adds `id`, `status`, `type`, `error?`, `hint?`, `symbolErrors?`, `createdAt`, `updatedAt`, `pricedAt?` (when its conditions were last changed, where that was before `updatedAt`), `changedAt?` (since when it is the same alert for the report, where that is another time), `armedAt`, `lastTriggeredAt?`, `triggerCount?`, `now?`.
 `now` has for each condition where its two sides were when it was last looked at: `[{"left"?,"right"?,"right2"?,"t"?}]`, `t` in Unix seconds for what
 is another at another time, such as a sloping line. It is worked out for the reply, never stored, and missing before the first look.
 
@@ -1171,7 +1173,7 @@ is another at another time, such as a sloping line. It is worked out for the rep
 - **Webhook**: a `POST` of the message, as `application/json` if it is JSON, else `text/plain`. Only to public addresses, `http` or `https`
   on ports 80 and 443; no redirects; 3 s; a 5xx other than 504 is tried up to three times more, 5 s apart; 30 a minute to one host, 60 in all.
 - Bodies up to 64 KB, names 200 characters.
-- **An event** of the log: `{"id","alertId","name"?,"type","symbol","tf"?,"message","price","value"?,"level","barTime"?,"firedAt","dueAt"?,"parts"?,"url"?,"notify":{"popup","push"?,"sound"?},
+- **An event** of the log: `{"id","alertId","name"?,"type","symbol","tf"?,"message","price","value"?,"level","barTime"?,"firedAt","dueAt"?,"since"?,"parts"?,"url"?,"notify":{"popup","push"?,"sound"?},
   "quiet"?,"webhook"?:{"status":"ok|failed|pending","code"?,"error"?,"tries"?,"ms"?},"email"?:{…}}`, `email` with the same fields. `"unsent":true`: it would have gone out by push, webhook or e-mail, but the server [sends nothing](#an-installation-that-sends-nothing). `value` and `level` are the two sides of the first condition.
   `error` is a class: `blocked_address`, `rate_limited`, `dns`, `connect`, `tls`, `timeout`, `redirect`, `http_status`, `network`, `queue_full`,
   `interrupted` (the server stopped before it was sent; it is not sent again). `quiet` is an alert that fired at a quiet time: `notify` then has what was left.
@@ -1191,6 +1193,21 @@ is another at another time, such as a sloping line. It is worked out for the rep
 - **Version 1**: a body without `conditions` is read as before (`kind`, `condition`, `level`, `indicatorId`, `inputs`, `plotIndex`, `plotTitle`, `frequency`,
   `note`) and leaves alone what it cannot know of. Replies and events carry these fields for one more version; `kind` is `other` where they
   cannot tell. `data/alerts.json` is migrated at the first start, after a copy to `alerts.v1.bak.json` (and `alerts_log.v1.bak.json`).
+
+### The report on alerts
+
+`{"working","done","of","at","missing":["US:AAPL"],"rows":[{"alertId","since","state","name"?,"type","tf"?,"symbols":[…],"moments","first","last","spans":{"day":card,"week":card,"month":card}}]}`,
+the alert that fired last first. What is measured and how: [OUTCOMES.md](OUTCOMES.md).
+
+- It is worked out in the background when somebody asks, from daily bars, and kept until an alert fires, something is deleted or an hour is over (five minutes where a symbol had no bars: `missing`). A
+  request waits 2 s at most. With `working` true the rows are those of before, of the time `at`, or there are none yet; `done` of `of` symbols are ready. Ask again then.
+- **A row** is an alert for as long as it waited for the same thing. `since` is when that began. After a change of its conditions, symbol, interval, session or adjustment it goes on in a new row, and the old one has the
+  `state` `changed`. Another name, a pause, a split and a line that is dragged on the chart change nothing. `deleted`: the alert is gone, its row stays. `since` 0 is of entries from before this was written down, when the alert has been changed after them.
+- `moments` are the firings that are kept, 10,000 of all alerts together, in `data/alerts_past.json`: more than the 2,000 of the log. Of one alert on one symbol there is one in three hours, as the others would not count anyway. What the log
+  has and the file lacks is added at each start, so the first report has all of the log in it. Without a price (some news and times) there is none, and entries with `problem` are none.
+- **A card**: `scored`, `pending`, `overlap`, `noDays` and `price` count the moments by what became of them; `groups`, `verdict` (`stands_out`, `no_different`, `too_early`), `rank` and the `bar` it has to exceed; `up`, `typical`, `usualUp`,
+  `usualSize`, `usualLow`, `usualHigh` (0.05 is 5 %). A symbol in `missing` counts as `noDays` until its bars are there. A day, a week and a month are 1, 5 and 21 days of a market that closes, 1, 7 and 30 of one that does not.
+- With `{id}` the row has `"results":{"day":[{"id","symbol","at","price","status","until"?,"move"?,"rank"?}],…}` too, the newest first. `id` is that of the log entry, which the log may not have any more; `price` is in the shares of then.
 
 ### Quiet times
 

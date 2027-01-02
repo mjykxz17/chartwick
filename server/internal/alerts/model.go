@@ -129,8 +129,9 @@ type Alert struct {
 	Stopped         string `json:"stopped,omitempty"`
 	CreatedAt       int64  `json:"createdAt"`
 	UpdatedAt       int64  `json:"updatedAt"`
-	PricedAt        int64  `json:"pricedAt,omitempty"` // when its conditions were last changed, where that was not at UpdatedAt
-	ArmedAt         int64  `json:"armedAt"`            // when it was last switched on
+	PricedAt        int64  `json:"pricedAt,omitempty"`  // when its conditions were last changed, where that was not at UpdatedAt
+	ChangedAt       int64  `json:"changedAt,omitempty"` // since when it waits for what it does, a split aside: see version
+	ArmedAt         int64  `json:"armedAt"`             // when it was last switched on
 	LastTriggeredAt int64  `json:"lastTriggeredAt,omitempty"`
 	TriggerCount    int    `json:"triggerCount,omitempty"`
 

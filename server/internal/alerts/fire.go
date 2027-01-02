@@ -67,7 +67,7 @@ func (m *Manager) fire(r *runner, h hit, now time.Time) firing {
 	notify, quiet := m.hush(a.Notify, now)
 	e := LogEntry{
 		ID: newID("ev"), AlertID: a.ID, Name: a.Name, Type: a.typeOf(), Symbol: r.symbol, TF: a.TF, Message: message,
-		Price: h.bar.C, Parts: r.partNames(h.parts), BarTime: h.bar.T / 1000, FiredAt: now.Unix(),
+		Price: h.bar.C, Parts: r.partNames(h.parts), BarTime: h.bar.T / 1000, FiredAt: now.Unix(), Since: a.version(),
 		Kind: a.Kind, Condition: a.Conditions[0].Op, IndicatorID: a.Conditions[0].script(), PlotTitle: a.Legacy.PlotTitle,
 		Note:   cut(message, MaxNoteLen),
 		Notify: &Notify{Popup: notify.Popup, Push: notify.Push, Email: notify.Email && m.email != nil, Sound: notify.Sound}, Quiet: quiet,
@@ -130,6 +130,7 @@ func (m *Manager) failed(r *runner, now time.Time) {
 func (m *Manager) write(e LogEntry) {
 	m.log = append([]LogEntry{e}, m.log[:min(len(m.log), m.maxLog-1)]...)
 	m.dirtyLog = true
+	m.remember(&e)
 }
 
 // allDone is whether a has fired on all its symbols.
